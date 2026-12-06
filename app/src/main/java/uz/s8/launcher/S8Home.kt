@@ -1,9 +1,11 @@
 package uz.s8.launcher
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -1093,7 +1095,7 @@ private fun openAppInMiniWindow(context: Context, packageName: String): Boolean 
         } ?: return false
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val options = android.app.ActivityOptions.makeBasic()
+            val options = ActivityOptions.makeBasic()
             context.startActivity(launchIntent, options.toBundle())
             true
         } else {
@@ -1150,7 +1152,7 @@ private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
 private fun loadBitmapFromUri(context: Context, uri: Uri): ImageBitmap? {
     return try {
         context.contentResolver.openInputStream(uri)?.use { stream ->
-            android.graphics.BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            BitmapFactory.decodeStream(stream)?.asImageBitmap()
         }
     } catch (_: Exception) {
         null
