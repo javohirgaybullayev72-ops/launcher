@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_s8_launcher_fg" />
-    <foreground android:drawable="@drawable/ic_s8_launcher_fg" />
-</adaptive-icon>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Orqa yorug'lik halqasi -->
+    <path
+        android:fillColor="#2238BDF8"
+        android:pathData="M54,54m-28,0a28,28 0,1 0,56 0a28,28 0,1 0,-56 0" />
+
+    <!-- Infinity tashqi oq kontur -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,40c-7.73,0 -14,6.27 -14,14s6.27,14 14,14c6.18,0 11.43,-4.01 13.28,-9.57L54,51.2l7.72,7.23C63.57,63.99 68.82,68 75,68c7.73,0 14,-6.27 14,-14s-6.27,-14 -14,-14c-6.18,0 -11.43,4.01 -13.28,9.57L54,56.8l-7.72,-7.23C44.43,44.01 39.18,40 33,40zM33,62c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8c3.66,0 6.75,2.46 7.7,5.81L36.4,55.8l4.3,4.01C39.75,60.34 36.66,62 33,62zM75,62c-3.66,0 -6.75,-2.46 -7.7,-5.81l4.3,-4.01l-4.3,-4.01C68.25,44.46 71.34,42 75,42c4.42,0 8,3.58 8,8S79.42,62 75,62z" />
+
+    <!-- Markaziy moviy yorug'lik nuqtasi -->
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M54,50.5a3.5,3.5 0,1 0,0.01,0z" />
+</vector>
