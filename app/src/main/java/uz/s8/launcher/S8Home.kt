@@ -1,23 +1,24 @@
 package uz.s8.launcher
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,19 +28,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -48,18 +54,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,24 +72,35 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class S8AppInfo(
+private data class MiniAppItem(
     val label: String,
     val packageName: String,
     val icon: ImageBitmap?
 )
+
+private enum class MiniScreenMode {
+    HOME,
+    MENU,
+    APPS,
+    BROWSER,
+    SETTINGS
+}
 
 @Composable
 fun S8HomeScreen(
@@ -96,456 +111,812 @@ fun S8HomeScreen(
     onReopenSetupWizard: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    var timeText by remember { mutableStateOf(formatCurrentTime()) }
+    var dateText by remember { mutableStateOf(formatCurrentDate()) }
 
-    var apps by remember { mutableStateOf<List<S8AppInfo>>(emptyList()) }
-    var drawerOpen by remember { mutableStateOf(false) }
-    var settingsOpen by remember { mutableStateOf(false) }
-    var homePage by remember { mutableIntStateOf(0) }
-    var selectedWall by remember { mutableStateOf(S8Wallpapers.byId(prefs.wallpaperId)) }
-    var lang by remember { mutableStateOf(prefs.language) }
-    var searchQuery by remember { mutableStateOf("") }
-    var verticalDrag by remember { mutableFloatStateOf(0f) }
-    var horizontalDrag by remember { mutableFloatStateOf(0f) }
+    var screenMode by remember { mutableStateOf(MiniScreenMode.HOME) }
+    var selectedMenuIndex by remember { mutableIntStateOf(0) }
+    var selectedAppIndex by remember { mutableIntStateOf(0) }
+    var appSearch by remember { mutableStateOf("") }
+    var browserUrl by remember { mutableStateOf("https://www.google.com") }
+    var inputUrlText by remember { mutableStateOf("https://www.google.com") }
+    var miniStatusMessage by remember { mutableStateOf<String?>(null) }
+
+    var installedApps by remember { mutableStateOf<List<MiniAppItem>>(emptyList()) }
+    var customGamePackages by remember { mutableStateOf(prefs.getCustomGamePackages()) }
 
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) { loadInstalledApps(context) }
-        selectedWall = S8Wallpapers.byId(prefs.wallpaperId)
-        lang = prefs.language
+        while (true) {
+            timeText = formatCurrentTime()
+            dateText = formatCurrentDate()
+            delay(15_000L)
+        }
     }
 
-    val timeStr = remember {
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-    }
-    val dateStr = remember {
-        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+    LaunchedEffect(Unit) {
+        installedApps = loadInstalledApps(context)
     }
 
-    val homeApps = remember(apps, homePage) {
-        val start = homePage * 12
-        if (apps.isEmpty()) emptyList()
-        else apps.drop(start).take(12)
+    val filteredApps = remember(installedApps, appSearch) {
+        if (appSearch.isBlank()) {
+            installedApps
+        } else {
+            val q = appSearch.trim().lowercase(Locale.getDefault())
+            installedApps.filter {
+                it.label.lowercase(Locale.getDefault()).contains(q) ||
+                    it.packageName.lowercase(Locale.getDefault()).contains(q)
+            }
+        }
     }
 
-    val filteredApps = remember(apps, searchQuery) {
-        if (searchQuery.isBlank()) apps
-        else apps.filter { it.label.contains(searchQuery, ignoreCase = true) }
+    val menuItems = remember(prefs.language) {
+        listOf(
+            Triple("Internet", "Kichik oynada ochish", Icons.Rounded.Language) to {
+                inputUrlText = "https://www.google.com"
+                browserUrl = "https://www.google.com"
+                screenMode = MiniScreenMode.BROWSER
+                miniStatusMessage = null
+            },
+            Triple("Ilovalar", "Kichik ekran ro'yxati", Icons.Rounded.Home) to {
+                selectedAppIndex = 0
+                screenMode = MiniScreenMode.APPS
+                miniStatusMessage = null
+            },
+            Triple("Sozlamalar", "Mavzu, fon va o'yin rejimi", Icons.Rounded.Settings) to {
+                screenMode = MiniScreenMode.SETTINGS
+                miniStatusMessage = null
+            },
+            Triple("Boshqaruv paneli", "Tezkor tugmalar va yorqinlik", Icons.Rounded.Tune) to {
+                onOpenControlCenter()
+            },
+            Triple("Sozlash oynasi", "Til va boshlang'ich sozlash", Icons.Rounded.Palette) to {
+                onReopenSetupWizard()
+            }
+        )
     }
 
-    Box(
+    fun launchTargetApp(app: MiniAppItem) {
+        val isGame = isGamePackage(app.packageName, app.label, customGamePackages)
+        if (isGame) {
+            miniStatusMessage = "O'yin katta ekranda: ${app.label}"
+            openAppFullScreen(context, app.packageName)
+        } else {
+            miniStatusMessage = "Kichik oynada: ${app.label}"
+            val launchedMini = openAppInMiniWindow(context, app.packageName)
+            if (!launchedMini) {
+                openAppFullScreen(context, app.packageName)
+            }
+        }
+    }
+
+    val customWallpaper = remember(prefs.customWallpaperUri) {
+        prefs.customWallpaperUri?.let { uriStr ->
+            loadBitmapFromUri(context, Uri.parse(uriStr))
+        }
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(selectedWall.startColor),
-                        Color(selectedWall.midColor),
-                        Color(selectedWall.endColor)
-                    )
-                )
-            )
-            .pointerInput(drawerOpen, settingsOpen) {
-                if (!drawerOpen && !settingsOpen) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { horizontalDrag = 0f },
-                        onHorizontalDrag = { _, dragAmount -> horizontalDrag += dragAmount },
-                        onDragEnd = {
-                            if (horizontalDrag < -90f) {
-                                drawerOpen = true
-                            } else if (horizontalDrag > 90f && homePage > 0) {
-                                homePage--
-                            }
-                        }
-                    )
-                }
-            }
-            .pointerInput(drawerOpen, settingsOpen) {
-                if (!drawerOpen && !settingsOpen) {
-                    detectDragGestures(
-                        onDragStart = { verticalDrag = 0f },
-                        onDragEnd = {
-                            if (verticalDrag < -85f) {
-                                drawerOpen = true
-                            } else if (verticalDrag > 85f) {
-                                onOpenControlCenter()
-                            }
-                            verticalDrag = 0f
-                        },
-                        onDragCancel = { verticalDrag = 0f },
-                        onDrag = { _, dragAmount -> verticalDrag += dragAmount.y }
-                    )
-                }
-            }
+            .background(Color(0xFF07090E))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Tepadan pastga tortish yoki Control Center ochish uchun yuqori trigger chiziq
-        Box(
+        // Yuqori sarlavha
+        Row(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .width(44.dp)
-                .height(4.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.35f))
-                .clickable { onOpenControlCenter() }
-        )
-
-        // Chekkadagi sozlamalar tugmasi (S8 edge settings)
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.22f),
-                    shape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
-                )
-                .clickable { settingsOpen = true }
-                .padding(horizontal = 10.dp, vertical = 14.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = "Sozlamalar",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
+            Text(
+                text = "S8 MINI LAUNCHER",
+                color = Color(0xFFEAB308),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
             )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 42.dp, start = 16.dp, end = 16.dp, bottom = 14.dp)
-        ) {
-            // S8 soat va sana vidjeti
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = timeStr,
-                    color = Color.White,
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.Thin
-                )
-                Text(
-                    text = dateStr,
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 15.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Home sahifa ikonkalari
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(homeApps, key = { it.packageName }) { app ->
-                    S8AppTile(
-                        app = app,
-                        onClick = { launchApp(context, app.packageName) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isDefaultLauncher) {
+                    Text(
+                        text = "Birlamchi emas",
+                        color = Color(0xFFFBBF24),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0x26FBBF24))
+                            .clickable { onRequestDefaultLauncher() }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                IconButton(
+                    onClick = {
+                        screenMode = if (screenMode == MiniScreenMode.SETTINGS) {
+                            MiniScreenMode.HOME
+                        } else {
+                            MiniScreenMode.SETTINGS
+                        }
+                    },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = "Sozlamalar",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-
-            // Tepaga surish ko'rsatkichi / App Drawer tugmasi
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { drawerOpen = true }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = "Ilovalar",
-                    tint = Color.White.copy(alpha = 0.8f)
-                )
-                Text(
-                    text = when (lang) {
-                        S8Lang.UZ -> "Ilovalar"
-                        S8Lang.RU -> "Приложения"
-                        S8Lang.EN -> "Apps"
-                    },
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // S8 pastki Dock paneli
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                apps.take(4).forEach { dockApp ->
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .clickable { launchApp(context, dockApp.packageName) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        dockApp.icon?.let { bmp ->
-                            Image(
-                                bitmap = bmp,
-                                contentDescription = dockApp.label,
-                                modifier = Modifier.size(34.dp)
-                            )
-                        } ?: Icon(
-                            imageVector = Icons.Rounded.Apps,
-                            contentDescription = dockApp.label,
-                            tint = Color.White
-                        )
-                    }
-                }
-            }
         }
 
-        // S8 App Drawer (tepaga yoki yonga surganda ochiladi)
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+        // YUQORI KICHIK EKRAN OYNASI
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.54f)
+                .clip(RoundedCornerShape(14.dp))
+                .border(2.dp, Color(0xFF27272A), RoundedCornerShape(14.dp))
+                .background(Color(0xFF101216))
         ) {
+            if (customWallpaper != null && screenMode == MiniScreenMode.HOME) {
+                Image(
+                    bitmap = customWallpaper,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x66060B19))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF121620),
+                                    Color(0xFF182030),
+                                    Color(0xFF0E1117)
+                                )
+                            )
+                        )
+                )
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0A0E17).copy(alpha = 0.96f))
-                    .padding(top = 34.dp, start = 14.dp, end = 14.dp, bottom = 14.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
+                // Kichik ekran holat satri
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = when (lang) {
-                            S8Lang.UZ -> "Barcha ilovalar"
-                            S8Lang.RU -> "Все приложения"
-                            S8Lang.EN -> "All apps"
+                        text = when (screenMode) {
+                            MiniScreenMode.HOME -> "UZMOBILE • S8"
+                            MiniScreenMode.MENU -> "MENYU"
+                            MiniScreenMode.APPS -> "ILOVALAR (${filteredApps.size})"
+                            MiniScreenMode.BROWSER -> "KICHIK BRAUZER"
+                            MiniScreenMode.SETTINGS -> "SOZLAMALAR"
                         },
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
                     )
-                    IconButton(onClick = { drawerOpen = false }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Yopish",
-                            tint = Color.White
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (screenMode != MiniScreenMode.HOME) {
+                            Text(
+                                text = "Asosiy",
+                                color = Color(0xFFEAB308),
+                                fontSize = 11.sp,
+                                modifier = Modifier.clickable { screenMode = MiniScreenMode.HOME }
+                            )
+                        }
+                        Text(
+                            text = "Panel",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { onOpenControlCenter() }
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.7f)
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            text = when (lang) {
-                                S8Lang.UZ -> "Ilova qidirish..."
-                                S8Lang.RU -> "Поиск приложений..."
-                                S8Lang.EN -> "Search apps..."
-                            },
-                            color = Color.White.copy(alpha = 0.5f)
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxSize()
+                // Ichki sahifa kontenti
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 6.dp)
                 ) {
-                    items(filteredApps, key = { it.packageName }) { app ->
-                        S8AppTile(
-                            app = app,
-                            onClick = {
-                                drawerOpen = false
-                                launchApp(context, app.packageName)
+                    when (screenMode) {
+                        MiniScreenMode.HOME -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = timeText,
+                                    color = Color.White,
+                                    fontSize = 36.sp,
+                                    fontWeight = FontWeight.Light,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    text = dateText,
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 12.sp
+                                )
+                                if (miniStatusMessage != null) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = miniStatusMessage ?: "",
+                                        color = Color(0xFFEAB308),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                        )
+                        }
+
+                        MiniScreenMode.MENU -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                itemsIndexed(menuItems) { idx, (meta, action) ->
+                                    val active = idx == selectedMenuIndex
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) Color(0xFF232014) else Color(0xFF171A21),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (active) Color(0xFFEAB308) else Color(0xFF272B36)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedMenuIndex = idx
+                                                action()
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .background(Color(0x26EAB308)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = meta.third,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFFEAB308),
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Column {
+                                                    Text(
+                                                        text = meta.first,
+                                                        color = Color.White,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        text = meta.second,
+                                                        color = Color(0xFF94A3B8),
+                                                        fontSize = 10.sp
+                                                    )
+                                                }
+                                            }
+                                            Icon(
+                                                imageVector = Icons.Rounded.ChevronRight,
+                                                contentDescription = null,
+                                                tint = Color(0xFF94A3B8),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        MiniScreenMode.APPS -> {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                OutlinedTextField(
+                                    value = appSearch,
+                                    onValueChange = {
+                                        appSearch = it
+                                        selectedAppIndex = 0
+                                    },
+                                    singleLine = true,
+                                    placeholder = {
+                                        Text("Qidiruv...", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Search,
+                                            contentDescription = null,
+                                            tint = Color(0xFFEAB308),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        color = Color.White,
+                                        fontSize = 12.sp
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color(0xFFEAB308),
+                                        unfocusedBorderColor = Color(0xFF2E3440),
+                                        focusedContainerColor = Color(0xFF151820),
+                                        unfocusedContainerColor = Color(0xFF151820)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(4),
+                                    contentPadding = PaddingValues(2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(filteredApps) { app ->
+                                        val isGame = isGamePackage(
+                                            app.packageName,
+                                            app.label,
+                                            customGamePackages
+                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isGame) Color(0x2622C55E) else Color(0x16FFFFFF)
+                                                )
+                                                .clickable { launchTargetApp(app) }
+                                                .padding(4.dp)
+                                        ) {
+                                            if (app.icon != null) {
+                                                Image(
+                                                    bitmap = app.icon,
+                                                    contentDescription = app.label,
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .background(Color(0xFF1E293B)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = app.label.take(1).uppercase(),
+                                                        color = Color.White,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = app.label,
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = if (isGame) "KATTA" else "KICHIK",
+                                                color = if (isGame) Color(0xFF4ADE80) else Color(0xFFEAB308),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        MiniScreenMode.BROWSER -> {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = inputUrlText,
+                                        onValueChange = { inputUrlText = it },
+                                        singleLine = true,
+                                        textStyle = androidx.compose.ui.text.TextStyle(
+                                            color = Color.White,
+                                            fontSize = 11.sp
+                                        ),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Color(0xFFEAB308),
+                                            unfocusedBorderColor = Color(0xFF2E3440),
+                                            focusedContainerColor = Color(0xFF151820),
+                                            unfocusedContainerColor = Color(0xFF151820)
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val clean = normalizeUrl(inputUrlText)
+                                            inputUrlText = clean
+                                            browserUrl = clean
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFEAB308),
+                                            contentColor = Color(0xFF090A0D)
+                                        ),
+                                        modifier = Modifier.height(40.dp)
+                                    ) {
+                                        Text("GO", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                MiniWebViewBox(
+                                    url = browserUrl,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                            }
+                        }
+
+                        MiniScreenMode.SETTINGS -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Yuqori holat kartochkasi (Classic / Default uslubida)
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF1E1A0E),
+                                        border = BorderStroke(1.dp, Color(0xFF524312)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "S8 Mini Launcher",
+                                                    color = Color.White,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = if (isDefaultLauncher) "● Birlamchi launcher" else "○ Birlamchi emas",
+                                                    color = if (isDefaultLauncher) Color(0xFF4ADE80) else Color(0xFFEAB308),
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = Color(0xFF2A2412),
+                                                border = BorderStroke(1.dp, Color(0xFFEAB308)),
+                                                modifier = Modifier.clickable { onRequestDefaultLauncher() }
+                                            ) {
+                                                Text(
+                                                    text = "O'zgartirish",
+                                                    color = Color(0xFFEAB308),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 4 ta tezkor sozlash kartochkasi (Customize uslubida)
+                                item {
+                                    Text(
+                                        text = "Sozlash",
+                                        color = Color(0xFFEAB308),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        QuickSettingTile(
+                                            icon = Icons.Rounded.Wallpaper,
+                                            title = "Fon",
+                                            onClick = onReopenSetupWizard,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        QuickSettingTile(
+                                            icon = Icons.Rounded.Tune,
+                                            title = "Panel",
+                                            onClick = onOpenControlCenter,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        QuickSettingTile(
+                                            icon = Icons.Rounded.Language,
+                                            title = "Brauzer",
+                                            onClick = { screenMode = MiniScreenMode.BROWSER },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    Text(
+                                        text = "O'yin = Katta ekran | Oddiy dastur = Kichik ekran",
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+
+                                items(installedApps) { app ->
+                                    val isGame = isGamePackage(
+                                        app.packageName,
+                                        app.label,
+                                        customGamePackages
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF161922),
+                                        border = BorderStroke(1.dp, Color(0xFF252A38)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                val updated = customGamePackages.toMutableSet()
+                                                if (isGame) {
+                                                    updated.remove(app.packageName)
+                                                } else {
+                                                    updated.add(app.packageName)
+                                                }
+                                                prefs.setCustomGamePackages(updated)
+                                                customGamePackages = updated
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = app.label,
+                                                color = Color.White,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = if (isGame) "KATTA" else "KICHIK",
+                                                color = if (isGame) Color(0xFF4ADE80) else Color(0xFFEAB308),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
+                }
+
+                // Pastki menyu satri (Go to | Menu | Setting)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Go to",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.clickable { screenMode = MiniScreenMode.APPS }
+                    )
+                    Text(
+                        text = "Menu",
+                        color = Color(0xFFEAB308),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.clickable {
+                            selectedMenuIndex = 0
+                            screenMode = MiniScreenMode.MENU
+                        }
+                    )
+                    Text(
+                        text = "Setting",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.clickable { screenMode = MiniScreenMode.SETTINGS }
+                    )
                 }
             }
         }
 
-        // Chekkadagi / sozlamalar oynasi (birlamchi qilish / chiqarish, fon, til, Xush kelibsiz)
-        if (settingsOpen) {
-            Surface(
-                color = Color(0xFF111827).copy(alpha = 0.98f),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(18.dp)
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // PASTKI KLAVIATURA / TUGMALAR PANELI
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.46f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF11141C))
+                .border(1.dp, Color(0xFF232836), RoundedCornerShape(16.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "S8 Launcher Sozlamalari",
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        IconButton(onClick = { settingsOpen = false }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    }
+                KeypadActionButton(
+                    icon = Icons.Rounded.Call,
+                    tint = Color(0xFF22C55E),
+                    label = "Ilovalar",
+                    onClick = { screenMode = MiniScreenMode.APPS }
+                )
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
+                Box(
+                    modifier = Modifier
+                        .width(84.dp)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1B202C))
+                        .border(1.5.dp, Color(0xFFEAB308), RoundedCornerShape(12.dp))
+                        .clickable {
+                            when (screenMode) {
+                                MiniScreenMode.HOME -> screenMode = MiniScreenMode.MENU
+                                MiniScreenMode.MENU -> {
+                                    menuItems.getOrNull(selectedMenuIndex)?.second?.invoke()
+                                }
+                                MiniScreenMode.APPS -> {
+                                    filteredApps.getOrNull(selectedAppIndex)?.let { launchTargetApp(it) }
+                                }
+                                MiniScreenMode.BROWSER -> {
+                                    val clean = normalizeUrl(inputUrlText)
+                                    inputUrlText = clean
+                                    browserUrl = clean
+                                }
+                                MiniScreenMode.SETTINGS -> screenMode = MiniScreenMode.HOME
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = if (isDefaultLauncher) "Holat: Birlamchi Launcher sifatida belgilangan"
-                        else "Holat: Birlamchi Launcher emas",
-                        color = if (isDefaultLauncher) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                        fontSize = 13.sp
+                        text = "OK",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
                     )
+                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                KeypadActionButton(
+                    icon = Icons.Rounded.CallEnd,
+                    tint = Color(0xFFEF4444),
+                    label = "Orqaga",
+                    onClick = {
+                        screenMode = MiniScreenMode.HOME
+                    }
+                )
+            }
 
-                    // Birlamchi qilish yoki birlamchidan chiqarish (tizim Home sozlamalari)
-                    Button(
-                        onClick = {
-                            if (isDefaultLauncher) {
-                                openDefaultHomeSettings(context)
-                            } else {
-                                onRequestDefaultLauncher()
+            val rows = listOf(
+                listOf("1" to "", "2" to "abc", "3" to "def"),
+                listOf("4" to "ghi", "5" to "jkl", "6" to "mno"),
+                listOf("7" to "pqrs", "8" to "tuv", "9" to "wxyz"),
+                listOf("*" to "panel", "0" to "menyu", "#" to "sozlam")
+            )
+
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    row.forEach { (num, sub) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color(0xFF181C26))
+                                .clickable {
+                                    when (num) {
+                                        "1" -> {
+                                            inputUrlText = "https://www.google.com"
+                                            browserUrl = "https://www.google.com"
+                                            screenMode = MiniScreenMode.BROWSER
+                                        }
+                                        "2" -> screenMode = MiniScreenMode.APPS
+                                        "3" -> screenMode = MiniScreenMode.SETTINGS
+                                        "0" -> {
+                                            selectedMenuIndex = 0
+                                            screenMode = MiniScreenMode.MENU
+                                        }
+                                        "#" -> screenMode = MiniScreenMode.SETTINGS
+                                        "*" -> onOpenControlCenter()
+                                        else -> {
+                                            if (screenMode == MiniScreenMode.APPS && filteredApps.isNotEmpty()) {
+                                                val idx = (num.toIntOrNull() ?: 1) - 1
+                                                if (idx in filteredApps.indices) {
+                                                    selectedAppIndex = idx
+                                                    launchTargetApp(filteredApps[idx])
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = num,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                if (sub.isNotEmpty()) {
+                                    Text(
+                                        text = sub,
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 8.sp
+                                    )
+                                }
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDefaultLauncher) Color(0xFFDC2626) else Color(0xFF2563EB),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Home, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isDefaultLauncher) "Birlamchidan chiqarish"
-                            else "Birlamchi qilib belgilash"
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // S8 Infinity fonini almashtirish va tizimga qo'yish
-                    OutlinedButton(
-                        onClick = {
-                            val idx = S8Wallpapers.items.indexOfFirst { it.id == selectedWall.id }
-                            val next = S8Wallpapers.items[(idx + 1) % S8Wallpapers.items.size]
-                            selectedWall = next
-                            prefs.wallpaperId = next.id
-                            prefs.customWallpaperUri = null
-                            scope.launch {
-                                applyS8WallpaperToSystem(context, next)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Wallpaper,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "S8 Fon: ${selectedWall.title}",
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Tilni almashtirish
-                    OutlinedButton(
-                        onClick = {
-                            val list = S8Lang.entries
-                            val nextLang = list[(list.indexOf(lang) + 1) % list.size]
-                            lang = nextLang
-                            prefs.language = nextLang
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Til: ${lang.label}",
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Control Center panelini ochish
-                    OutlinedButton(
-                        onClick = {
-                            settingsOpen = false
-                            onOpenControlCenter()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Control Center panelini ochish",
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // "Xush kelibsiz" sozlash oynasini qayta ko'rsatish
-                    OutlinedButton(
-                        onClick = {
-                            settingsOpen = false
-                            prefs.setupCompleted = false
-                            onReopenSetupWizard()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "«Xush kelibsiz» sozlamasini ochish",
-                            color = Color.White
-                        )
+                        }
                     }
                 }
             }
@@ -554,72 +925,184 @@ fun S8HomeScreen(
 }
 
 @Composable
-private fun S8AppTile(
-    app: S8AppInfo,
-    onClick: () -> Unit
+private fun QuickSettingTile(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(vertical = 4.dp)
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF171A22),
+        border = BorderStroke(1.dp, Color(0xFF282E3D)),
+        modifier = modifier.clickable { onClick() }
     ) {
-        // S8 uslubidagi yumaloq-kvadrat (squircle) icon ramkasi
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.White.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            app.icon?.let { bmp ->
-                Image(
-                    bitmap = bmp,
-                    contentDescription = app.label,
-                    modifier = Modifier.size(38.dp)
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0x26EAB308)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = Color(0xFFEAB308),
+                    modifier = Modifier.size(15.dp)
                 )
-            } ?: Icon(
-                imageVector = Icons.Rounded.Apps,
-                contentDescription = app.label,
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun KeypadActionButton(
+    icon: ImageVector,
+    tint: Color,
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF181C26))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
         Text(
-            text = app.label,
-            color = Color.White,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            text = label,
+            color = Color(0xFFE2E8F0),
+            fontSize = 11.sp
         )
     }
 }
 
-private fun loadInstalledApps(context: android.content.Context): List<S8AppInfo> {
-    return try {
-        val pm = context.packageManager
-        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val resolveList = pm.queryIntentActivities(mainIntent, 0)
-        resolveList
-            .mapNotNull { ri ->
-                val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
-                if (pkg == context.packageName) return@mapNotNull null
-                val title = ri.loadLabel(pm)?.toString() ?: pkg
-                val bmp = try {
-                    drawableToBitmap(ri.loadIcon(pm))?.asImageBitmap()
-                } catch (_: Exception) {
-                    null
-                }
-                S8AppInfo(title, pkg, bmp)
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun MiniWebViewBox(
+    url: String,
+    modifier: Modifier = Modifier
+) {
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+                loadUrl(url)
             }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        },
+        update = { webView ->
+            if (webView.url != url) {
+                webView.loadUrl(url)
+            }
+        },
+        modifier = modifier
+    )
+}
+
+private fun normalizeUrl(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return "https://www.google.com"
+    return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        trimmed
+    } else if (trimmed.contains(".") && !trimmed.contains(" ")) {
+        "https://$trimmed"
+    } else {
+        "https://www.google.com/search?q=${Uri.encode(trimmed)}"
+    }
+}
+
+private fun isGamePackage(
+    packageName: String,
+    label: String,
+    customGames: Set<String>
+): Boolean {
+    if (customGames.contains(packageName)) return true
+    val combined = "${packageName.lowercase(Locale.getDefault())} ${label.lowercase(Locale.getDefault())}"
+    val keywords = listOf(
+        "game", "snake", "roblox", "pubg", "freefire", "minecraft",
+        "asphalt", "clash", "fifa", "efootball", "car", "racing", "shooter"
+    )
+    return keywords.any { combined.contains(it) }
+}
+
+private fun openAppFullScreen(context: Context, packageName: String) {
+    try {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (launchIntent != null) {
+            context.startActivity(launchIntent)
+        }
+    } catch (_: Exception) { }
+}
+
+private fun openAppInMiniWindow(context: Context, packageName: String): Boolean {
+    return try {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+            }
+        } ?: return false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val options = android.app.ActivityOptions.makeBasic()
+            context.startActivity(launchIntent, options.toBundle())
+            true
+        } else {
+            context.startActivity(launchIntent)
+            true
+        }
     } catch (_: Exception) {
-        emptyList()
+        false
+    }
+}
+
+private suspend fun loadInstalledApps(context: Context): List<MiniAppItem> {
+    return withContext(Dispatchers.IO) {
+        try {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveList = pm.queryIntentActivities(intent, 0)
+            resolveList
+                .mapNotNull { info ->
+                    val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == context.packageName) return@mapNotNull null
+                    val label = info.loadLabel(pm)?.toString() ?: pkg
+                    val bitmap = drawableToBitmap(info.loadIcon(pm))?.asImageBitmap()
+                    MiniAppItem(label = label, packageName = pkg, icon = bitmap)
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }
 
@@ -628,36 +1111,33 @@ private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
     if (drawable is BitmapDrawable && drawable.bitmap != null) {
         return drawable.bitmap
     }
-    val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 96
-    val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 96
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    drawable.setBounds(0, 0, canvas.width, canvas.height)
-    drawable.draw(canvas)
-    return bmp
-}
-
-private fun launchApp(context: android.content.Context, packageName: String) {
-    try {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName)
-        if (intent != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
-    } catch (_: Exception) { }
-}
-
-private fun openDefaultHomeSettings(context: android.content.Context) {
-    try {
-        val intent = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+    val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
+    val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
+    return try {
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bmp
     } catch (_: Exception) {
-        try {
-            val appIntent = Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(appIntent)
-        } catch (_: Exception) { }
+        null
     }
+}
+
+private fun loadBitmapFromUri(context: Context, uri: Uri): ImageBitmap? {
+    return try {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            android.graphics.BitmapFactory.decodeStream(stream)?.asImageBitmap()
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun formatCurrentTime(): String {
+    return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+}
+
+private fun formatCurrentDate(): String {
+    return SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
 }
