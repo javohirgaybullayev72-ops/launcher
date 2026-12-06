@@ -21,10 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleOwner
 
 class MainActivity : ComponentActivity() {
 
@@ -44,25 +43,25 @@ class MainActivity : ComponentActivity() {
         prefs = S8Prefs(this)
         showSetupState.value = !prefs.setupCompleted
 
+        val owner: LifecycleOwner = this
+
         setContent {
-            val context = LocalContext.current
-            val lifecycleOwner = LocalLifecycleOwner.current
             val tick by stateTick
 
             var isDefaultLauncher by remember(tick) {
-                mutableStateOf(checkIsDefaultLauncher(context))
+                mutableStateOf(checkIsDefaultLauncher(this))
             }
             var showSetup by showSetupState
             var controlCenterOpen by controlCenterOpenState
 
-            DisposableEffect(lifecycleOwner) {
+            DisposableEffect(owner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
-                        isDefaultLauncher = checkIsDefaultLauncher(context)
+                        isDefaultLauncher = checkIsDefaultLauncher(this)
                     }
                 }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                owner.lifecycle.addObserver(observer)
+                onDispose { owner.lifecycle.removeObserver(observer) }
             }
 
             S8RootScreen(
