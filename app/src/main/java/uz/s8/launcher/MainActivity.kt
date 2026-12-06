@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             val tick by stateTick
 
             var isDefaultLauncher by remember(tick) {
-                mutableStateOf(checkIsDefaultLauncher(this))
+                mutableStateOf(checkIsDefaultLauncher(this@MainActivity))
             }
             var showSetup by showSetupState
             var controlCenterOpen by controlCenterOpenState
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(owner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
-                        isDefaultLauncher = checkIsDefaultLauncher(this)
+                        isDefaultLauncher = checkIsDefaultLauncher(this@MainActivity)
                     }
                 }
                 owner.lifecycle.addObserver(observer)
