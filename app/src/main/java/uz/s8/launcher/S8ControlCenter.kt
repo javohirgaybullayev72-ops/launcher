@@ -6,7 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,14 +48,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
+fun S8ControlCenterOverlay(
+    prefs: S8Prefs,
+    onDismiss: () -> Unit = {}
+) {
+    S8ControlCenterScreen(prefs = prefs, onClose = onDismiss)
+}
+
+@Composable
 fun S8ControlCenterScreen(
     prefs: S8Prefs,
     onClose: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
-    var controlCenterEnabled by remember { mutableStateOf(true) }
-    var isDefaultControlCenter by remember { mutableStateOf(true) }
+    var enabledState by remember { mutableStateOf(prefs.controlCenterEnabled) }
+    var isDefaultControlCenter by remember { mutableStateOf(prefs.controlCenterEnabled) }
     var wifiActive by remember { mutableStateOf(true) }
     var bluetoothActive by remember { mutableStateOf(false) }
     var torchActive by remember { mutableStateOf(false) }
@@ -65,7 +72,7 @@ fun S8ControlCenterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0B0E))
+            .background(Color(0xE60A0B0E))
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp),
@@ -117,7 +124,7 @@ fun S8ControlCenterScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (controlCenterEnabled) {
+                            text = if (enabledState) {
                                 "Tezkor boshqaruv yoqilgan"
                             } else {
                                 "Tezkor boshqaruv o'chirilgan"
@@ -128,10 +135,11 @@ fun S8ControlCenterScreen(
                     }
 
                     Switch(
-                        checked = controlCenterEnabled,
-                        onCheckedChange = { enabled ->
-                            controlCenterEnabled = enabled
-                            isDefaultControlCenter = enabled
+                        checked = enabledState,
+                        onCheckedChange = { checked ->
+                            enabledState = checked
+                            isDefaultControlCenter = checked
+                            prefs.controlCenterEnabled = checked
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -234,7 +242,8 @@ fun S8ControlCenterScreen(
         Button(
             onClick = {
                 isDefaultControlCenter = true
-                controlCenterEnabled = true
+                enabledState = true
+                prefs.controlCenterEnabled = true
                 onClose()
             },
             colors = ButtonDefaults.buttonColors(
