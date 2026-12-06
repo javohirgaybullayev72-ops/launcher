@@ -39,8 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,7 +59,6 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
@@ -132,9 +130,10 @@ private data class ClassicMenuOption(
 )
 
 private data class InstalledClassicApp(
-    val appName: String,
-    val packageName: String,
-    val icon: ImageBitmap?
+    val title: String,
+    val pkg: String,
+    val icon: ImageBitmap?,
+    val initialChar: String
 )
 
 @Composable
@@ -164,16 +163,15 @@ fun S8HomeScreen(
     var quickBluetoothOn by remember { mutableStateOf(false) }
     var quickSwapOn by remember { mutableStateOf(false) }
 
-    var keypadToneOn by remember { mutableStateOf(true) }
-    var keypadVibOn by remember { mutableStateOf(true) }
+    var keypadToneOn by remember { mutableStateOf(prefs.keypadTone) }
+    var keypadVibOn by remember { mutableStateOf(prefs.keypadVibration) }
     var customPhoneName by remember { mutableStateOf("NOKIA ULTRA PRO") }
     var statusBanner by remember { mutableStateOf("") }
 
     var allApps by remember { mutableStateOf<List<InstalledClassicApp>>(emptyList()) }
-    var customGamePkgs by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val customGamePkgs = remember { prefs.getCustomGamePackages() }
 
     LaunchedEffect(Unit) {
-        customGamePkgs = readSavedGamePackages(prefs)
         allApps = queryLauncherApps(context)
     }
 
@@ -191,13 +189,13 @@ fun S8HomeScreen(
         } else {
             val q = searchQuery.trim().lowercase(Locale.getDefault())
             allApps.filter { app ->
-                app.appName.lowercase(Locale.getDefault()).contains(q) ||
-                    app.packageName.lowercase(Locale.getDefault()).contains(q)
+                app.title.lowercase(Locale.getDefault()).contains(q) ||
+                    app.pkg.lowercase(Locale.getDefault()).contains(q)
             }
         }
         if (quickFilterOn) {
             baseList.filter { app ->
-                isGameApp(app.packageName, app.appName, customGamePkgs)
+                isGameApp(app.pkg, app.title, customGamePkgs)
             }
         } else {
             baseList
@@ -223,15 +221,15 @@ fun S8HomeScreen(
     }
 
     fun openSmartApp(app: InstalledClassicApp) {
-        val game = isGameApp(app.packageName, app.appName, customGamePkgs)
+        val game = isGameApp(app.pkg, app.title, customGamePkgs)
         if (game) {
-            statusBanner = "O'yin: " + app.appName
-            launchAppStandard(context, app.packageName)
+            statusBanner = "O'yin: " + app.title
+            launchAppStandard(context, app.pkg)
         } else {
-            statusBanner = "Kichik oyna: " + app.appName
-            val openedMini = launchAppMiniWindow(context, app.packageName)
+            statusBanner = "Kichik oyna: " + app.title
+            val openedMini = launchAppMiniWindow(context, app.pkg)
             if (!openedMini) {
-                launchAppStandard(context, app.packageName)
+                launchAppStandard(context, app.pkg)
             }
         }
     }
@@ -311,7 +309,6 @@ fun S8HomeScreen(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Yuqori NOKIA ULTRA PRO sarlavhasi
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -330,7 +327,6 @@ fun S8HomeScreen(
             )
         }
 
-        // Kichik klassik ekran oynasi
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -345,7 +341,11 @@ fun S8HomeScreen(
                     }
                 )
         ) {
-            if (screenMode == ClassicScreenMode.HOME || screenMode == ClassicScreenMode.PANEL || screenMode == ClassicScreenMode.APPS) {
+            if (
+                screenMode == ClassicScreenMode.HOME ||
+                screenMode == ClassicScreenMode.PANEL ||
+                screenMode == ClassicScreenMode.APPS
+            ) {
                 if (wallpaperBitmap != null) {
                     Image(
                         bitmap = wallpaperBitmap,
@@ -366,7 +366,6 @@ fun S8HomeScreen(
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Yuqori signal, musiqa, Wi-Fi va batareya qatori
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -399,7 +398,6 @@ fun S8HomeScreen(
                             }
                         }
 
-                        // Markazda operator nomi, sana va o'ngda soat
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
@@ -431,7 +429,6 @@ fun S8HomeScreen(
                             }
                         }
 
-                        // O'ng tarafdagi qora soat lentasi
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
@@ -451,7 +448,6 @@ fun S8HomeScreen(
                             }
                         }
 
-                        // Pastki Go to | Menu | Setting qatori
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -599,8 +595,7 @@ fun S8HomeScreen(
                             )
                             Button(
                                 onClick = {
-                                    val normalized = formatBrowserUrl(urlInput)
-                                    activeUrl = normalized
+                                    activeUrl = formatBrowserUrl(urlInput)
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -637,7 +632,6 @@ fun S8HomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            // 4 ta tezkor tugma
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -662,7 +656,8 @@ fun S8HomeScreen(
                                         quickBluetoothOn = !quickBluetoothOn
                                         try {
                                             context.startActivity(
-                                                Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             )
                                         } catch (_: Exception) { }
                                     }
@@ -678,7 +673,6 @@ fun S8HomeScreen(
                                 )
                             }
 
-                            // Yorqinlik slayderi
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -715,7 +709,6 @@ fun S8HomeScreen(
                                 )
                             }
 
-                            // Yashil Customize Launcher tugmasi
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -734,7 +727,6 @@ fun S8HomeScreen(
                                 )
                             }
 
-                            // Pastki o'ngda Exit
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
@@ -816,7 +808,7 @@ fun S8HomeScreen(
                                     if (appBmp != null) {
                                         Image(
                                             bitmap = appBmp,
-                                            contentDescription = app.appName,
+                                            contentDescription = app.title,
                                             modifier = Modifier
                                                 .size(28.dp)
                                                 .clip(RoundedCornerShape(6.dp))
@@ -830,7 +822,7 @@ fun S8HomeScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = app.appName.take(1).uppercase(Locale.getDefault()),
+                                                text = app.initialChar,
                                                 color = Color.White,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
@@ -839,7 +831,7 @@ fun S8HomeScreen(
                                     }
                                     Spacer(modifier = Modifier.height(1.dp))
                                     Text(
-                                        text = app.appName,
+                                        text = app.title,
                                         color = Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Medium,
@@ -851,7 +843,6 @@ fun S8HomeScreen(
                             }
                         }
 
-                        // Pastki sahifa nuqtalari
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -881,9 +872,15 @@ fun S8HomeScreen(
                     SettingsScreenContent(
                         isDefaultLauncher = isDefaultLauncher,
                         keypadToneOn = keypadToneOn,
-                        onToggleKeypadTone = { keypadToneOn = it },
+                        onToggleKeypadTone = { enabled ->
+                            keypadToneOn = enabled
+                            prefs.keypadTone = enabled
+                        },
                         keypadVibOn = keypadVibOn,
-                        onToggleKeypadVib = { keypadVibOn = it },
+                        onToggleKeypadVib = { enabled ->
+                            keypadVibOn = enabled
+                            prefs.keypadVibration = enabled
+                        },
                         onRequestDefaultLauncher = onRequestDefaultLauncher,
                         onReopenSetupWizard = onReopenSetupWizard,
                         onOpenControlCenter = onOpenControlCenter,
@@ -902,7 +899,6 @@ fun S8HomeScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Pastki jismoniy telefon klaviaturasi
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -911,7 +907,6 @@ fun S8HomeScreen(
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Yuqori softkey va qo'ng'iroq / kvadrat OK tugmalari qatori
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -955,7 +950,6 @@ fun S8HomeScreen(
                     }
                 }
 
-                // Markaziy katta kvadrat OK tugmasi
                 HardwareKeyCap(
                     widthDp = 82,
                     heightDp = 56,
@@ -1038,7 +1032,6 @@ fun S8HomeScreen(
                 }
             }
 
-            // 1..9, *, 0, # tugmalari
             val keypadMatrix = listOf(
                 listOf("1" to "", "2" to "abc", "3" to "def"),
                 listOf("4" to "ghi", "5" to "jkl", "6" to "mno"),
@@ -1744,27 +1737,6 @@ private fun EmbeddedMiniBrowser(
     )
 }
 
-private fun readSavedGamePackages(prefs: S8Prefs): Set<String> {
-    return try {
-        val method = prefs.javaClass.getMethod("getCustomGamePackages")
-        val res = method.invoke(prefs)
-        if (res is Set<*>) {
-            res.mapNotNull { it?.toString() }.toSet()
-        } else {
-            emptySet()
-        }
-    } catch (_: Exception) {
-        emptySet()
-    }
-}
-
-private fun saveGamePackages(prefs: S8Prefs, packages: Set<String>) {
-    try {
-        val method = prefs.javaClass.getMethod("setCustomGamePackages", Set::class.java)
-        method.invoke(prefs, packages)
-    } catch (_: Exception) { }
-}
-
 private fun formatBrowserUrl(raw: String): String {
     val clean = raw.trim()
     if (clean.isEmpty()) return "https://www.google.com"
@@ -1779,11 +1751,11 @@ private fun formatBrowserUrl(raw: String): String {
 
 private fun isGameApp(
     packageName: String,
-    appName: String,
+    appTitle: String,
     customGames: Set<String>
 ): Boolean {
     if (customGames.contains(packageName)) return true
-    val combined = (packageName + " " + appName).lowercase(Locale.getDefault())
+    val combined = (packageName + " " + appTitle).lowercase(Locale.getDefault())
     val gameTerms = listOf(
         "game", "snake", "roblox", "pubg", "freefire", "minecraft",
         "asphalt", "clash", "fifa", "efootball", "racing", "shooter"
@@ -1830,17 +1802,27 @@ private suspend fun queryLauncherApps(context: Context): List<InstalledClassicAp
             val activities = pm.queryIntentActivities(mainIntent, 0)
             activities
                 .mapNotNull { info ->
-                    val pkg = info.activityInfo?.packageName
-                    if (pkg == null || pkg == context.packageName) {
+                    val packageId = info.activityInfo?.packageName
+                    if (packageId == null || packageId == context.packageName) {
                         null
                     } else {
-                        val title = info.loadLabel(pm).toString()
+                        val labelStr = info.loadLabel(pm).toString()
                         val bmp = drawableToImageBitmap(info.loadIcon(pm))
-                        InstalledClassicApp(appName = title, packageName = pkg, icon = bmp)
+                        val firstCh = if (labelStr.isNotEmpty()) {
+                            labelStr.substring(0, 1).uppercase(Locale.getDefault())
+                        } else {
+                            "?"
+                        }
+                        InstalledClassicApp(
+                            title = labelStr,
+                            pkg = packageId,
+                            icon = bmp,
+                            initialChar = firstCh
+                        )
                     }
                 }
-                .distinctBy { item -> item.packageName }
-                .sortedBy { item -> item.appName.lowercase(Locale.getDefault()) }
+                .distinctBy { item -> item.pkg }
+                .sortedBy { item -> item.title.lowercase(Locale.getDefault()) }
         } catch (_: Exception) {
             emptyList()
         }
