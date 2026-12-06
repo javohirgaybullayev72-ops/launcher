@@ -10,7 +10,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -75,6 +74,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +92,13 @@ private data class MiniAppItem(
     val label: String,
     val packageName: String,
     val icon: ImageBitmap?
+)
+
+private data class MenuEntry(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val onSelect: () -> Unit
 )
 
 private enum class MiniScreenMode {
@@ -120,7 +127,7 @@ fun S8HomeScreen(
     var appSearch by remember { mutableStateOf("") }
     var browserUrl by remember { mutableStateOf("https://www.google.com") }
     var inputUrlText by remember { mutableStateOf("https://www.google.com") }
-    var miniStatusMessage by remember { mutableStateOf<String?>(null) }
+    var miniStatusMessage by remember { mutableStateOf("") }
 
     var installedApps by remember { mutableStateOf<List<MiniAppItem>>(emptyList()) }
     var customGamePackages by remember { mutableStateOf(prefs.getCustomGamePackages()) }
@@ -151,27 +158,52 @@ fun S8HomeScreen(
 
     val menuItems = remember(prefs.language) {
         listOf(
-            Triple("Internet", "Kichik oynada ochish", Icons.Rounded.Language) to {
-                inputUrlText = "https://www.google.com"
-                browserUrl = "https://www.google.com"
-                screenMode = MiniScreenMode.BROWSER
-                miniStatusMessage = null
-            },
-            Triple("Ilovalar", "Kichik ekran ro'yxati", Icons.Rounded.Home) to {
-                selectedAppIndex = 0
-                screenMode = MiniScreenMode.APPS
-                miniStatusMessage = null
-            },
-            Triple("Sozlamalar", "Mavzu, fon va o'yin rejimi", Icons.Rounded.Settings) to {
-                screenMode = MiniScreenMode.SETTINGS
-                miniStatusMessage = null
-            },
-            Triple("Boshqaruv paneli", "Tezkor tugmalar va yorqinlik", Icons.Rounded.Tune) to {
-                onOpenControlCenter()
-            },
-            Triple("Sozlash oynasi", "Til va boshlang'ich sozlash", Icons.Rounded.Palette) to {
-                onReopenSetupWizard()
-            }
+            MenuEntry(
+                title = "Internet",
+                subtitle = "Kichik oynada ochish",
+                icon = Icons.Rounded.Language,
+                onSelect = {
+                    inputUrlText = "https://www.google.com"
+                    browserUrl = "https://www.google.com"
+                    screenMode = MiniScreenMode.BROWSER
+                    miniStatusMessage = ""
+                }
+            ),
+            MenuEntry(
+                title = "Ilovalar",
+                subtitle = "Kichik ekran ro'yxati",
+                icon = Icons.Rounded.Home,
+                onSelect = {
+                    selectedAppIndex = 0
+                    screenMode = MiniScreenMode.APPS
+                    miniStatusMessage = ""
+                }
+            ),
+            MenuEntry(
+                title = "Sozlamalar",
+                subtitle = "Mavzu, fon va o'yin rejimi",
+                icon = Icons.Rounded.Settings,
+                onSelect = {
+                    screenMode = MiniScreenMode.SETTINGS
+                    miniStatusMessage = ""
+                }
+            ),
+            MenuEntry(
+                title = "Boshqaruv paneli",
+                subtitle = "Tezkor tugmalar va yorqinlik",
+                icon = Icons.Rounded.Tune,
+                onSelect = {
+                    onOpenControlCenter()
+                }
+            ),
+            MenuEntry(
+                title = "Sozlash oynasi",
+                subtitle = "Til va boshlang'ich sozlash",
+                icon = Icons.Rounded.Palette,
+                onSelect = {
+                    onReopenSetupWizard()
+                }
+            )
         )
     }
 
@@ -359,10 +391,10 @@ fun S8HomeScreen(
                                     color = Color(0xFFCBD5E1),
                                     fontSize = 12.sp
                                 )
-                                if (miniStatusMessage != null) {
+                                if (miniStatusMessage.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = miniStatusMessage ?: "",
+                                        text = miniStatusMessage,
                                         color = Color(0xFFEAB308),
                                         fontSize = 11.sp,
                                         maxLines = 1,
@@ -377,7 +409,7 @@ fun S8HomeScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                itemsIndexed(menuItems) { idx, (meta, action) ->
+                                itemsIndexed(menuItems) { idx, entry ->
                                     val active = idx == selectedMenuIndex
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
@@ -390,7 +422,7 @@ fun S8HomeScreen(
                                             .fillMaxWidth()
                                             .clickable {
                                                 selectedMenuIndex = idx
-                                                action()
+                                                entry.onSelect()
                                             }
                                     ) {
                                         Row(
@@ -412,21 +444,21 @@ fun S8HomeScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
-                                                        imageVector = meta.third,
-                                                        contentDescription = null,
+                                                        imageVector = entry.icon,
+                                                        contentDescription = entry.title,
                                                         tint = Color(0xFFEAB308),
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
                                                 Column {
                                                     Text(
-                                                        text = meta.first,
+                                                        text = entry.title,
                                                         color = Color.White,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.SemiBold
                                                     )
                                                     Text(
-                                                        text = meta.second,
+                                                        text = entry.subtitle,
                                                         color = Color(0xFF94A3B8),
                                                         fontSize = 10.sp
                                                     )
@@ -464,7 +496,7 @@ fun S8HomeScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     },
-                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                    textStyle = TextStyle(
                                         color = Color.White,
                                         fontSize = 12.sp
                                     ),
@@ -557,7 +589,7 @@ fun S8HomeScreen(
                                         value = inputUrlText,
                                         onValueChange = { inputUrlText = it },
                                         singleLine = true,
-                                        textStyle = androidx.compose.ui.text.TextStyle(
+                                        textStyle = TextStyle(
                                             color = Color.White,
                                             fontSize = 11.sp
                                         ),
@@ -603,7 +635,6 @@ fun S8HomeScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // Yuqori holat kartochkasi (Classic / Default uslubida)
                                 item {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
@@ -626,7 +657,7 @@ fun S8HomeScreen(
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 Text(
-                                                    text = if (isDefaultLauncher) "● Birlamchi launcher" else "○ Birlamchi emas",
+                                                    text = if (isDefaultLauncher) "Birlamchi launcher" else "Birlamchi emas",
                                                     color = if (isDefaultLauncher) Color(0xFF4ADE80) else Color(0xFFEAB308),
                                                     fontSize = 11.sp
                                                 )
@@ -649,7 +680,6 @@ fun S8HomeScreen(
                                     }
                                 }
 
-                                // 4 ta tezkor sozlash kartochkasi (Customize uslubida)
                                 item {
                                     Text(
                                         text = "Sozlash",
@@ -817,7 +847,7 @@ fun S8HomeScreen(
                             when (screenMode) {
                                 MiniScreenMode.HOME -> screenMode = MiniScreenMode.MENU
                                 MiniScreenMode.MENU -> {
-                                    menuItems.getOrNull(selectedMenuIndex)?.second?.invoke()
+                                    menuItems.getOrNull(selectedMenuIndex)?.onSelect?.invoke()
                                 }
                                 MiniScreenMode.APPS -> {
                                     filteredApps.getOrNull(selectedAppIndex)?.let { launchTargetApp(it) }
