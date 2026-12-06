@@ -59,7 +59,6 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
@@ -125,7 +124,6 @@ private enum class ClassicScreenMode {
 
 private data class ClassicMenuOption(
     val label: String,
-    val icon: ImageVector,
     val action: () -> Unit
 )
 
@@ -148,7 +146,7 @@ fun S8HomeScreen(
 
     var currentTime by remember { mutableStateOf(getTimeString()) }
     var currentDate by remember { mutableStateOf(getDateString()) }
-    var screenMode by remember { mutableStateOf(ClassicScreenMode.HOME) }
+    var screenMode by remember { mutableStateOf(ClassicScreenMode.PANEL) }
     var selectedMenuIdx by remember { mutableIntStateOf(0) }
     var selectedAppIdx by remember { mutableIntStateOf(0) }
     var appPageIdx by remember { mutableIntStateOf(0) }
@@ -157,7 +155,7 @@ fun S8HomeScreen(
     var urlInput by remember { mutableStateOf("google.com") }
     var activeUrl by remember { mutableStateOf("https://www.google.com") }
 
-    var brightnessVal by remember { mutableFloatStateOf(0.55f) }
+    var brightnessVal by remember { mutableFloatStateOf(0.42f) }
     var quickFilterOn by remember { mutableStateOf(false) }
     var quickDiamondOn by remember { mutableStateOf(true) }
     var quickBluetoothOn by remember { mutableStateOf(false) }
@@ -194,9 +192,7 @@ fun S8HomeScreen(
             }
         }
         if (quickFilterOn) {
-            baseList.filter { app ->
-                isGameApp(app.pkg, app.title, customGamePkgs)
-            }
+            baseList.filter { app -> isGameApp(app.pkg, app.title, customGamePkgs) }
         } else {
             baseList
         }
@@ -249,7 +245,6 @@ fun S8HomeScreen(
         listOf(
             ClassicMenuOption(
                 label = "Internet",
-                icon = Icons.Rounded.Language,
                 action = {
                     urlInput = "google.com"
                     activeUrl = "https://www.google.com"
@@ -258,12 +253,10 @@ fun S8HomeScreen(
             ),
             ClassicMenuOption(
                 label = "Camera",
-                icon = Icons.Rounded.PhotoCamera,
                 action = { openCameraShortcut() }
             ),
             ClassicMenuOption(
                 label = "Snake Classic Game",
-                icon = Icons.Rounded.SportsEsports,
                 action = {
                     searchQuery = "snake"
                     screenMode = ClassicScreenMode.APPS
@@ -271,12 +264,10 @@ fun S8HomeScreen(
             ),
             ClassicMenuOption(
                 label = "Customize Launcher",
-                icon = Icons.Rounded.Palette,
                 action = { screenMode = ClassicScreenMode.SETTINGS }
             ),
             ClassicMenuOption(
                 label = "Exit Launcher",
-                icon = Icons.Rounded.Lock,
                 action = {
                     try {
                         val selector = Intent(Intent.ACTION_MAIN).apply {
@@ -292,52 +283,46 @@ fun S8HomeScreen(
         )
     }
 
-    val operatorLabel = remember(prefs.language) {
-        if (prefs.language.equals("ru", ignoreCase = true)) {
-            "Ucell"
-        } else {
-            "Ucell"
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF030406))
+            .background(Color(0xFF000000))
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
+        // Yuqori sarlavha: NOKIA ULTRA PRO
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp),
+                .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = customPhoneName,
                 color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
                 fontFamily = FontFamily.SansSerif,
-                letterSpacing = 2.4.sp,
+                letterSpacing = 2.8.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
+        // Kichik ekran oynasi
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.49f)
-                .clip(RoundedCornerShape(4.dp))
+                .weight(0.50f)
+                .clip(RoundedCornerShape(8.dp))
                 .background(
                     when (screenMode) {
                         ClassicScreenMode.MENU -> Color(0xFF5D7A7E)
                         ClassicScreenMode.BROWSER -> Color.White
                         ClassicScreenMode.SETTINGS -> Color(0xFF0A0B0E)
-                        else -> Color(0xFF0B1522)
+                        else -> Color(0xFF0A1622)
                     }
                 )
         ) {
@@ -354,16 +339,142 @@ fun S8HomeScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    DefaultAlpineWallpaper(modifier = Modifier.fillMaxSize())
+                    AuroraMountainWallpaper(modifier = Modifier.fillMaxSize())
                 }
             }
 
             when (screenMode) {
+                ClassicScreenMode.PANEL -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // 4 ta kvadrat tezkor ikona
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            QuickSquareIconBox(
+                                icon = Icons.Rounded.FilterAlt,
+                                boxBg = Color(0xFFF3F4F6),
+                                iconTint = Color(0xFF111827),
+                                onClick = {
+                                    quickFilterOn = !quickFilterOn
+                                    screenMode = ClassicScreenMode.APPS
+                                }
+                            )
+                            QuickSquareIconBox(
+                                icon = Icons.Rounded.Diamond,
+                                boxBg = if (quickDiamondOn) Color(0xFF84CC16) else Color(0xFFF3F4F6),
+                                iconTint = Color(0xFF111827),
+                                onClick = { quickDiamondOn = !quickDiamondOn }
+                            )
+                            QuickSquareIconBox(
+                                icon = Icons.Rounded.Bluetooth,
+                                boxBg = Color(0xFFF3F4F6),
+                                iconTint = Color(0xFF111827),
+                                onClick = {
+                                    quickBluetoothOn = !quickBluetoothOn
+                                    try {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (_: Exception) { }
+                                }
+                            )
+                            QuickSquareIconBox(
+                                icon = Icons.Rounded.SwapVert,
+                                boxBg = Color(0xFFF3F4F6),
+                                iconTint = Color(0xFF111827),
+                                onClick = {
+                                    quickSwapOn = !quickSwapOn
+                                    screenMode = ClassicScreenMode.HOME
+                                }
+                            )
+                        }
+
+                        // Yorqinlik slayderi
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0x994B5563))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WbSunny,
+                                    contentDescription = null,
+                                    tint = Color(0xFF111827),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                            Slider(
+                                value = brightnessVal,
+                                onValueChange = { value -> brightnessVal = value },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = Color.White,
+                                    inactiveTrackColor = Color(0x889CA3AF)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(26.dp)
+                            )
+                        }
+
+                        // Yashil Customize Launcher tugmasi
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(23.dp))
+                                .background(Color(0xFF84CC16))
+                                .clickable { screenMode = ClassicScreenMode.SETTINGS },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Customize Launcher",
+                                color = Color(0xFF0A0D06),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+
+                        // Pastki o'ngda Exit
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = "Exit",
+                                color = Color(0xFF070A0D),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.clickable { screenMode = ClassicScreenMode.HOME }
+                            )
+                        }
+                    }
+                }
+
                 ClassicScreenMode.HOME -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
@@ -383,7 +494,6 @@ fun S8HomeScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -403,7 +513,7 @@ fun S8HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = operatorLabel,
+                                text = "Ucell",
                                 color = Color.White,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
@@ -553,9 +663,7 @@ fun S8HomeScreen(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.clickable {
-                                    screenMode = ClassicScreenMode.HOME
-                                }
+                                modifier = Modifier.clickable { screenMode = ClassicScreenMode.PANEL }
                             )
                         }
                     }
@@ -594,9 +702,7 @@ fun S8HomeScreen(
                                     .height(38.dp)
                             )
                             Button(
-                                onClick = {
-                                    activeUrl = formatBrowserUrl(urlInput)
-                                },
+                                onClick = { activeUrl = formatBrowserUrl(urlInput) },
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFFE5E7EB),
@@ -604,11 +710,7 @@ fun S8HomeScreen(
                                 ),
                                 modifier = Modifier.height(38.dp)
                             ) {
-                                Text(
-                                    text = "GO",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text(text = "GO", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -618,129 +720,6 @@ fun S8HomeScreen(
                                 .fillMaxWidth()
                                 .weight(1f)
                         )
-                    }
-                }
-
-                ClassicScreenMode.PANEL -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0x55000000))
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                QuickToggleSquare(
-                                    icon = Icons.Rounded.FilterAlt,
-                                    active = quickFilterOn,
-                                    activeTint = Color(0xFF111827),
-                                    onClick = { quickFilterOn = !quickFilterOn }
-                                )
-                                QuickToggleSquare(
-                                    icon = Icons.Rounded.Diamond,
-                                    active = quickDiamondOn,
-                                    activeTint = Color(0xFF84CC16),
-                                    onClick = { quickDiamondOn = !quickDiamondOn }
-                                )
-                                QuickToggleSquare(
-                                    icon = Icons.Rounded.Bluetooth,
-                                    active = quickBluetoothOn,
-                                    activeTint = Color(0xFF111827),
-                                    onClick = {
-                                        quickBluetoothOn = !quickBluetoothOn
-                                        try {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            )
-                                        } catch (_: Exception) { }
-                                    }
-                                )
-                                QuickToggleSquare(
-                                    icon = Icons.Rounded.SwapVert,
-                                    active = quickSwapOn,
-                                    activeTint = Color(0xFF111827),
-                                    onClick = {
-                                        quickSwapOn = !quickSwapOn
-                                        onOpenControlCenter()
-                                    }
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0x99374151))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WbSunny,
-                                        contentDescription = null,
-                                        tint = Color(0xFF111827),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Slider(
-                                    value = brightnessVal,
-                                    onValueChange = { value -> brightnessVal = value },
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = Color.White,
-                                        activeTrackColor = Color.White,
-                                        inactiveTrackColor = Color(0x889CA3AF)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(24.dp)
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(19.dp))
-                                    .background(Color(0xFF84CC16))
-                                    .clickable { screenMode = ClassicScreenMode.SETTINGS },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Customize Launcher",
-                                    color = Color(0xFF0A0D06),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                Text(
-                                    text = "Exit",
-                                    color = Color(0xFF090D10),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.clickable { screenMode = ClassicScreenMode.HOME }
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -884,7 +863,7 @@ fun S8HomeScreen(
                         onRequestDefaultLauncher = onRequestDefaultLauncher,
                         onReopenSetupWizard = onReopenSetupWizard,
                         onOpenControlCenter = onOpenControlCenter,
-                        onBackHome = { screenMode = ClassicScreenMode.HOME },
+                        onBackHome = { screenMode = ClassicScreenMode.PANEL },
                         onRenamePhone = {
                             customPhoneName = if (customPhoneName == "NOKIA ULTRA PRO") {
                                 "CLASSIC 1280 PRO"
@@ -897,14 +876,15 @@ fun S8HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
+        // Pastki klaviatura bloki
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.47f)
-                .background(Color(0xFF040507))
-                .padding(horizontal = 2.dp, vertical = 2.dp),
+                .weight(0.46f)
+                .background(Color(0xFF000000))
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -914,49 +894,44 @@ fun S8HomeScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HardwareKeyCap(
-                        widthDp = 56,
-                        heightDp = 24,
-                        onClick = {
-                            when (screenMode) {
-                                ClassicScreenMode.HOME -> screenMode = ClassicScreenMode.APPS
-                                ClassicScreenMode.APPS -> {
-                                    appPageIdx = (appPageIdx - 1).coerceAtLeast(0)
-                                }
-                                else -> screenMode = ClassicScreenMode.HOME
-                            }
-                        }
+                        widthDp = 76,
+                        heightDp = 32,
+                        radiusDp = 10,
+                        onClick = { screenMode = ClassicScreenMode.APPS }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = null,
                             tint = Color(0xFFD1D5DB),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     HardwareKeyCap(
-                        widthDp = 56,
-                        heightDp = 28,
+                        widthDp = 76,
+                        heightDp = 36,
+                        radiusDp = 10,
                         onClick = { screenMode = ClassicScreenMode.APPS }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Call,
-                            contentDescription = "Ilovalar",
-                            tint = Color(0xFF22C55E),
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = null,
+                            tint = Color(0xFF16A34A),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
 
                 HardwareKeyCap(
-                    widthDp = 82,
-                    heightDp = 56,
-                    radiusDp = 12,
+                    widthDp = 116,
+                    heightDp = 76,
+                    radiusDp = 16,
                     borderColor = Color(0xFFE5E7EB),
                     onClick = {
                         when (screenMode) {
+                            ClassicScreenMode.PANEL -> screenMode = ClassicScreenMode.SETTINGS
                             ClassicScreenMode.HOME -> {
                                 selectedMenuIdx = 0
                                 screenMode = ClassicScreenMode.MENU
@@ -970,63 +945,60 @@ fun S8HomeScreen(
                             ClassicScreenMode.BROWSER -> {
                                 activeUrl = formatBrowserUrl(urlInput)
                             }
-                            ClassicScreenMode.PANEL -> {
-                                screenMode = ClassicScreenMode.SETTINGS
-                            }
                             ClassicScreenMode.SETTINGS -> {
-                                screenMode = ClassicScreenMode.HOME
+                                screenMode = ClassicScreenMode.PANEL
                             }
                         }
                     }
                 ) {
                     Text(
-                        text = "OK",
-                        color = Color(0xFFE5E7EB),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        text = "",
+                        color = Color.Transparent,
+                        fontSize = 1.sp
                     )
                 }
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HardwareKeyCap(
-                        widthDp = 56,
-                        heightDp = 24,
+                        widthDp = 76,
+                        heightDp = 32,
+                        radiusDp = 10,
                         onClick = { screenMode = ClassicScreenMode.SETTINGS }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = null,
                             tint = Color(0xFFD1D5DB),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     HardwareKeyCap(
-                        widthDp = 56,
-                        heightDp = 28,
+                        widthDp = 76,
+                        heightDp = 36,
+                        radiusDp = 10,
                         onClick = {
                             screenMode = when (screenMode) {
-                                ClassicScreenMode.HOME -> ClassicScreenMode.HOME
+                                ClassicScreenMode.PANEL -> ClassicScreenMode.HOME
                                 ClassicScreenMode.APPS -> {
                                     if (appPageIdx + 1 < totalPages) {
                                         appPageIdx += 1
                                         ClassicScreenMode.APPS
                                     } else {
-                                        ClassicScreenMode.HOME
+                                        ClassicScreenMode.PANEL
                                     }
                                 }
-                                else -> ClassicScreenMode.HOME
+                                else -> ClassicScreenMode.PANEL
                             }
                         }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CallEnd,
-                            contentDescription = "Orqaga",
-                            tint = Color(0xFFEF4444),
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = null,
+                            tint = Color(0xFFDC2626),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -1042,7 +1014,7 @@ fun S8HomeScreen(
             keypadMatrix.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     rowItems.forEach { pair ->
                         val keyDigit = pair.first
@@ -1051,14 +1023,14 @@ fun S8HomeScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color(0xFF1A1D22), Color(0xFF0E1013))
+                                        listOf(Color(0xFF191C21), Color(0xFF0B0D10))
                                     )
                                 )
-                                .border(1.dp, Color(0xFF23272E), RoundedCornerShape(8.dp))
+                                .border(1.dp, Color(0xFF22262E), RoundedCornerShape(10.dp))
                                 .clickable {
                                     when (keyDigit) {
                                         "1" -> {
@@ -1100,34 +1072,35 @@ fun S8HomeScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = keyDigit,
                                     color = Color(0xFFE5E7EB),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = FontFamily.Monospace
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    fontFamily = FontFamily.SansSerif
                                 )
                                 when (keySub) {
                                     "LOCK" -> Icon(
                                         imageVector = Icons.Rounded.Lock,
                                         contentDescription = null,
                                         tint = Color(0xFFE5E7EB),
-                                        modifier = Modifier.size(11.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                     "TORCH" -> Icon(
                                         imageVector = Icons.Rounded.FlashlightOn,
                                         contentDescription = null,
                                         tint = Color(0xFFE5E7EB),
-                                        modifier = Modifier.size(11.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                     "" -> Unit
                                     else -> Text(
                                         text = keySub,
                                         color = Color(0xFFD1D5DB),
-                                        fontSize = 8.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        modifier = Modifier.padding(top = 4.dp)
                                     )
                                 }
                             }
@@ -1135,6 +1108,71 @@ fun S8HomeScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickSquareIconBox(
+    icon: ImageVector,
+    boxBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(boxBg)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(30.dp)
+        )
+    }
+}
+
+@Composable
+private fun AuroraMountainWallpaper(modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF0A3D42),
+                            Color(0xFF1D6E6B),
+                            Color(0xFF6E523A),
+                            Color(0xFF142736)
+                        )
+                    )
+                )
+        )
+        ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                color = Color(0x385EF2B8),
+                radius = w * 0.45f,
+                center = Offset(w * 0.15f, h * 0.12f)
+            )
+            drawLine(
+                color = Color(0x55FFFFFF),
+                start = Offset(0f, h * 0.58f),
+                end = Offset(w * 0.52f, h * 0.26f),
+                strokeWidth = 3f
+            )
+            drawLine(
+                color = Color(0x55FFFFFF),
+                start = Offset(w * 0.52f, h * 0.26f),
+                end = Offset(w, h * 0.55f),
+                strokeWidth = 3f
+            )
         }
     }
 }
@@ -1561,31 +1599,6 @@ private fun SupportRowItem(
 }
 
 @Composable
-private fun QuickToggleSquare(
-    icon: ImageVector,
-    active: Boolean,
-    activeTint: Color,
-    onClick: () -> Unit
-) {
-    val bgColor = if (active) Color(0xFFE5E7EB) else Color(0xFFF3F4F6)
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(bgColor)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = activeTint,
-            modifier = Modifier.size(24.dp)
-        )
-    }
-}
-
-@Composable
 private fun HardwareKeyCap(
     widthDp: Int,
     heightDp: Int,
@@ -1601,7 +1614,7 @@ private fun HardwareKeyCap(
             .clip(RoundedCornerShape(radiusDp.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF1A1D22), Color(0xFF0C0E11))
+                    listOf(Color(0xFF191C21), Color(0xFF0B0D10))
                 )
             )
             .border(1.dp, borderColor, RoundedCornerShape(radiusDp.dp))
@@ -1668,47 +1681,6 @@ private fun BatteryPillWidget(percentText: String) {
                 .height(6.dp)
                 .background(Color.White)
         )
-    }
-}
-
-@Composable
-private fun DefaultAlpineWallpaper(modifier: Modifier = Modifier) {
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF0E4D54),
-                            Color(0xFF1E7E78),
-                            Color(0xFF5A4535),
-                            Color(0xFF132634)
-                        )
-                    )
-                )
-        )
-        ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                color = Color(0x337DF9C2),
-                radius = w * 0.42f,
-                center = Offset(w * 0.2f, h * 0.15f)
-            )
-            drawLine(
-                color = Color(0x55FFFFFF),
-                start = Offset(0f, h * 0.56f),
-                end = Offset(w * 0.48f, h * 0.25f),
-                strokeWidth = 3f
-            )
-            drawLine(
-                color = Color(0x55FFFFFF),
-                start = Offset(w * 0.48f, h * 0.25f),
-                end = Offset(w * 0.92f, h * 0.54f),
-                strokeWidth = 3f
-            )
-        }
     }
 }
 
