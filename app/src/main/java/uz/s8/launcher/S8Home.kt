@@ -90,15 +90,15 @@ import java.util.Date
 import java.util.Locale
 
 private data class MiniAppItem(
-    val title: String,
-    val pkg: String,
+    val appTitle: String,
+    val pkgName: String,
     val icon: ImageBitmap?
 )
 
 private data class MenuEntry(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
+    val entryTitle: String,
+    val entrySubtitle: String,
+    val entryIcon: ImageVector,
     val onSelect: () -> Unit
 )
 
@@ -151,8 +151,8 @@ fun S8HomeScreen(
         } else {
             val q = appSearch.trim().lowercase(Locale.getDefault())
             installedApps.filter {
-                it.title.lowercase(Locale.getDefault()).contains(q) ||
-                    it.pkg.lowercase(Locale.getDefault()).contains(q)
+                it.appTitle.lowercase(Locale.getDefault()).contains(q) ||
+                    it.pkgName.lowercase(Locale.getDefault()).contains(q)
             }
         }
     }
@@ -160,9 +160,9 @@ fun S8HomeScreen(
     val menuItems = remember(prefs.language) {
         listOf(
             MenuEntry(
-                title = "Internet",
-                subtitle = "Kichik oynada ochish",
-                icon = Icons.Rounded.Language,
+                entryTitle = "Internet",
+                entrySubtitle = "Kichik oynada ochish",
+                entryIcon = Icons.Rounded.Language,
                 onSelect = {
                     inputUrlText = "https://www.google.com"
                     browserUrl = "https://www.google.com"
@@ -171,9 +171,9 @@ fun S8HomeScreen(
                 }
             ),
             MenuEntry(
-                title = "Ilovalar",
-                subtitle = "Kichik ekran ro'yxati",
-                icon = Icons.Rounded.Home,
+                entryTitle = "Ilovalar",
+                entrySubtitle = "Kichik ekran ro'yxati",
+                entryIcon = Icons.Rounded.Home,
                 onSelect = {
                     selectedAppIndex = 0
                     screenMode = MiniScreenMode.APPS
@@ -181,26 +181,26 @@ fun S8HomeScreen(
                 }
             ),
             MenuEntry(
-                title = "Sozlamalar",
-                subtitle = "Mavzu, fon va o'yin rejimi",
-                icon = Icons.Rounded.Settings,
+                entryTitle = "Sozlamalar",
+                entrySubtitle = "Mavzu, fon va o'yin rejimi",
+                entryIcon = Icons.Rounded.Settings,
                 onSelect = {
                     screenMode = MiniScreenMode.SETTINGS
                     miniStatusMessage = ""
                 }
             ),
             MenuEntry(
-                title = "Boshqaruv paneli",
-                subtitle = "Tezkor tugmalar va yorqinlik",
-                icon = Icons.Rounded.Tune,
+                entryTitle = "Boshqaruv paneli",
+                entrySubtitle = "Tezkor tugmalar va yorqinlik",
+                entryIcon = Icons.Rounded.Tune,
                 onSelect = {
                     onOpenControlCenter()
                 }
             ),
             MenuEntry(
-                title = "Sozlash oynasi",
-                subtitle = "Til va boshlang'ich sozlash",
-                icon = Icons.Rounded.Palette,
+                entryTitle = "Sozlash oynasi",
+                entrySubtitle = "Til va boshlang'ich sozlash",
+                entryIcon = Icons.Rounded.Palette,
                 onSelect = {
                     onReopenSetupWizard()
                 }
@@ -209,15 +209,15 @@ fun S8HomeScreen(
     }
 
     fun launchTargetApp(app: MiniAppItem) {
-        val isGame = isGamePackage(app.pkg, app.title, customGamePackages)
+        val isGame = isGamePackage(app.pkgName, app.appTitle, customGamePackages)
         if (isGame) {
-            miniStatusMessage = "O'yin katta ekranda: ${app.title}"
-            openAppFullScreen(context, app.pkg)
+            miniStatusMessage = "O'yin katta ekranda: ${app.appTitle}"
+            openAppFullScreen(context, app.pkgName)
         } else {
-            miniStatusMessage = "Kichik oynada: ${app.title}"
-            val launchedMini = openAppInMiniWindow(context, app.pkg)
+            miniStatusMessage = "Kichik oynada: ${app.appTitle}"
+            val launchedMini = openAppInMiniWindow(context, app.pkgName)
             if (!launchedMini) {
-                openAppFullScreen(context, app.pkg)
+                openAppFullScreen(context, app.pkgName)
             }
         }
     }
@@ -441,21 +441,21 @@ fun S8HomeScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
-                                                        imageVector = entry.icon,
-                                                        contentDescription = entry.title,
+                                                        imageVector = entry.entryIcon,
+                                                        contentDescription = entry.entryTitle,
                                                         tint = Color(0xFFEAB308),
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
                                                 Column {
                                                     Text(
-                                                        text = entry.title,
+                                                        text = entry.entryTitle,
                                                         color = Color.White,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.SemiBold
                                                     )
                                                     Text(
-                                                        text = entry.subtitle,
+                                                        text = entry.entrySubtitle,
                                                         color = Color(0xFF94A3B8),
                                                         fontSize = 10.sp
                                                     )
@@ -483,7 +483,7 @@ fun S8HomeScreen(
                                     },
                                     singleLine = true,
                                     placeholder = {
-                                        Text("Qidiruv...", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                        Text(text = "Qidiruv...", fontSize = 11.sp, color = Color(0xFF94A3B8))
                                     },
                                     leadingIcon = {
                                         Icon(
@@ -517,8 +517,8 @@ fun S8HomeScreen(
                                 ) {
                                     items(filteredApps) { app ->
                                         val isGame = isGamePackage(
-                                            app.pkg,
-                                            app.title,
+                                            app.pkgName,
+                                            app.appTitle,
                                             customGamePackages
                                         )
                                         Column(
@@ -534,7 +534,7 @@ fun S8HomeScreen(
                                             if (app.icon != null) {
                                                 Image(
                                                     bitmap = app.icon,
-                                                    contentDescription = app.title,
+                                                    contentDescription = app.appTitle,
                                                     modifier = Modifier
                                                         .size(28.dp)
                                                         .clip(RoundedCornerShape(7.dp))
@@ -548,7 +548,7 @@ fun S8HomeScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = app.title.take(1).uppercase(),
+                                                        text = app.appTitle.take(1).uppercase(),
                                                         color = Color.White,
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold
@@ -557,7 +557,7 @@ fun S8HomeScreen(
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = app.title,
+                                                text = app.appTitle,
                                                 color = Color.White,
                                                 fontSize = 10.sp,
                                                 maxLines = 1,
@@ -613,7 +613,7 @@ fun S8HomeScreen(
                                         ),
                                         modifier = Modifier.height(40.dp)
                                     ) {
-                                        Text("GO", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(text = "GO", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -691,19 +691,19 @@ fun S8HomeScreen(
                                     ) {
                                         QuickSettingTile(
                                             icon = Icons.Rounded.Wallpaper,
-                                            title = "Fon",
+                                            tileTitle = "Fon",
                                             onClick = onReopenSetupWizard,
                                             modifier = Modifier.weight(1f)
                                         )
                                         QuickSettingTile(
                                             icon = Icons.Rounded.Tune,
-                                            title = "Panel",
+                                            tileTitle = "Panel",
                                             onClick = onOpenControlCenter,
                                             modifier = Modifier.weight(1f)
                                         )
                                         QuickSettingTile(
                                             icon = Icons.Rounded.Language,
-                                            title = "Brauzer",
+                                            tileTitle = "Brauzer",
                                             onClick = { screenMode = MiniScreenMode.BROWSER },
                                             modifier = Modifier.weight(1f)
                                         )
@@ -721,8 +721,8 @@ fun S8HomeScreen(
 
                                 items(installedApps) { app ->
                                     val isGame = isGamePackage(
-                                        app.pkg,
-                                        app.title,
+                                        app.pkgName,
+                                        app.appTitle,
                                         customGamePackages
                                     )
                                     Surface(
@@ -734,9 +734,9 @@ fun S8HomeScreen(
                                             .clickable {
                                                 val updated = customGamePackages.toMutableSet()
                                                 if (isGame) {
-                                                    updated.remove(app.pkg)
+                                                    updated.remove(app.pkgName)
                                                 } else {
-                                                    updated.add(app.pkg)
+                                                    updated.add(app.pkgName)
                                                 }
                                                 prefs.setCustomGamePackages(updated)
                                                 customGamePackages = updated
@@ -750,7 +750,7 @@ fun S8HomeScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = app.title,
+                                                text = app.appTitle,
                                                 color = Color.White,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
@@ -827,7 +827,7 @@ fun S8HomeScreen(
                 KeypadActionButton(
                     icon = Icons.Rounded.Call,
                     tint = Color(0xFF22C55E),
-                    caption = "Ilovalar",
+                    keyLabel = "Ilovalar",
                     onClick = { screenMode = MiniScreenMode.APPS }
                 )
 
@@ -868,7 +868,7 @@ fun S8HomeScreen(
                 KeypadActionButton(
                     icon = Icons.Rounded.CallEnd,
                     tint = Color(0xFFEF4444),
-                    caption = "Orqaga",
+                    keyLabel = "Orqaga",
                     onClick = {
                         screenMode = MiniScreenMode.HOME
                     }
@@ -952,7 +952,7 @@ fun S8HomeScreen(
 @Composable
 private fun QuickSettingTile(
     icon: ImageVector,
-    title: String,
+    tileTitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -975,14 +975,14 @@ private fun QuickSettingTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = tileTitle,
                     tint = Color(0xFFEAB308),
                     modifier = Modifier.size(15.dp)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = title,
+                text = tileTitle,
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
@@ -997,7 +997,7 @@ private fun QuickSettingTile(
 private fun KeypadActionButton(
     icon: ImageVector,
     tint: Color,
-    caption: String,
+    keyLabel: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -1011,12 +1011,12 @@ private fun KeypadActionButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = caption,
+            contentDescription = keyLabel,
             tint = tint,
             modifier = Modifier.size(16.dp)
         )
         Text(
-            text = caption,
+            text = keyLabel,
             color = Color(0xFFE2E8F0),
             fontSize = 11.sp
         )
@@ -1062,11 +1062,11 @@ private fun normalizeUrl(raw: String): String {
 
 private fun isGamePackage(
     packageName: String,
-    title: String,
+    appTitle: String,
     customGames: Set<String>
 ): Boolean {
     if (customGames.contains(packageName)) return true
-    val combined = "${packageName.lowercase(Locale.getDefault())} ${title.lowercase(Locale.getDefault())}"
+    val combined = "${packageName.lowercase(Locale.getDefault())} ${appTitle.lowercase(Locale.getDefault())}"
     val keywords = listOf(
         "game", "snake", "roblox", "pubg", "freefire", "minecraft",
         "asphalt", "clash", "fifa", "efootball", "car", "racing", "shooter"
@@ -1117,14 +1117,14 @@ private suspend fun loadInstalledApps(context: Context): List<MiniAppItem> {
             val resolveList = pm.queryIntentActivities(intent, 0)
             resolveList
                 .mapNotNull { info ->
-                    val pkgName = info.activityInfo?.packageName ?: return@mapNotNull null
-                    if (pkgName == context.packageName) return@mapNotNull null
-                    val title = info.loadLabel(pm)?.toString() ?: pkgName
+                    val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
+                    if (packageName == context.packageName) return@mapNotNull null
+                    val label = info.loadLabel(pm)?.toString() ?: packageName
                     val bitmap = drawableToBitmap(info.loadIcon(pm))?.asImageBitmap()
-                    MiniAppItem(title = title, pkg = pkgName, icon = bitmap)
+                    MiniAppItem(appTitle = label, pkgName = packageName, icon = bitmap)
                 }
-                .distinctBy { it.pkg }
-                .sortedBy { it.title.lowercase(Locale.getDefault()) }
+                .distinctBy { it.pkgName }
+                .sortedBy { it.appTitle.lowercase(Locale.getDefault()) }
         } catch (_: Exception) {
             emptyList()
         }
