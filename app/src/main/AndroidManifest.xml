@@ -7,9 +7,10 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@drawable/ic_s8_launcher_fg"
         android:label="S8 Launcher"
-        android:roundIcon="@android:drawable/sym_def_app_icon"
+        android:roundIcon="@drawable/ic_s8_launcher_fg"
+
         android:supportsRtl="true"
         android:theme="@style/Theme.S8Launcher">
 
