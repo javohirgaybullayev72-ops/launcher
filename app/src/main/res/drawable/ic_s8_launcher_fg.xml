@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- S8 uslubidagi yumshoq ko'k-havo rang infinity to'lqini -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,38c-7.18,0 -13,5.82 -13,13s5.82,13 13,13c5.64,0 10.44,-3.59 12.24,-8.62L54,48.5l7.76,6.88C63.56,60.41 68.36,64 74,64c7.18,0 13,-5.82 13,-13s-5.82,-13 -13,-13c-5.64,0 -10.44,3.59 -12.24,8.62L54,53.5l-7.76,-6.88C44.44,41.59 39.64,38 34,38z" />
+
+    <!-- Markaziy yorug'lik nuqtasi -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,47a4,4 0,1 0,0.01,0z" />
+</vector>
