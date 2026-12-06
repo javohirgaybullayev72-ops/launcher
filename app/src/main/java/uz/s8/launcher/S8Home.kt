@@ -3,7 +3,6 @@ package uz.s8.launcher
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
@@ -89,8 +88,8 @@ import java.util.Date
 import java.util.Locale
 
 private data class MiniAppItem(
-    val label: String,
-    val packageName: String,
+    val title: String,
+    val pkg: String,
     val icon: ImageBitmap?
 )
 
@@ -150,8 +149,8 @@ fun S8HomeScreen(
         } else {
             val q = appSearch.trim().lowercase(Locale.getDefault())
             installedApps.filter {
-                it.label.lowercase(Locale.getDefault()).contains(q) ||
-                    it.packageName.lowercase(Locale.getDefault()).contains(q)
+                it.title.lowercase(Locale.getDefault()).contains(q) ||
+                    it.pkg.lowercase(Locale.getDefault()).contains(q)
             }
         }
     }
@@ -208,15 +207,15 @@ fun S8HomeScreen(
     }
 
     fun launchTargetApp(app: MiniAppItem) {
-        val isGame = isGamePackage(app.packageName, app.label, customGamePackages)
+        val isGame = isGamePackage(app.pkg, app.title, customGamePackages)
         if (isGame) {
-            miniStatusMessage = "O'yin katta ekranda: ${app.label}"
-            openAppFullScreen(context, app.packageName)
+            miniStatusMessage = "O'yin katta ekranda: ${app.title}"
+            openAppFullScreen(context, app.pkg)
         } else {
-            miniStatusMessage = "Kichik oynada: ${app.label}"
-            val launchedMini = openAppInMiniWindow(context, app.packageName)
+            miniStatusMessage = "Kichik oynada: ${app.title}"
+            val launchedMini = openAppInMiniWindow(context, app.pkg)
             if (!launchedMini) {
-                openAppFullScreen(context, app.packageName)
+                openAppFullScreen(context, app.pkg)
             }
         }
     }
@@ -236,7 +235,6 @@ fun S8HomeScreen(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Yuqori sarlavha
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -285,7 +283,6 @@ fun S8HomeScreen(
             }
         }
 
-        // YUQORI KICHIK EKRAN OYNASI
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -328,7 +325,6 @@ fun S8HomeScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Kichik ekran holat satri
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -365,7 +361,6 @@ fun S8HomeScreen(
                     }
                 }
 
-                // Ichki sahifa kontenti
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -520,8 +515,8 @@ fun S8HomeScreen(
                                 ) {
                                     items(filteredApps) { app ->
                                         val isGame = isGamePackage(
-                                            app.packageName,
-                                            app.label,
+                                            app.pkg,
+                                            app.title,
                                             customGamePackages
                                         )
                                         Column(
@@ -537,7 +532,7 @@ fun S8HomeScreen(
                                             if (app.icon != null) {
                                                 Image(
                                                     bitmap = app.icon,
-                                                    contentDescription = app.label,
+                                                    contentDescription = app.title,
                                                     modifier = Modifier
                                                         .size(28.dp)
                                                         .clip(RoundedCornerShape(7.dp))
@@ -551,7 +546,7 @@ fun S8HomeScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = app.label.take(1).uppercase(),
+                                                        text = app.title.take(1).uppercase(),
                                                         color = Color.White,
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold
@@ -560,7 +555,7 @@ fun S8HomeScreen(
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = app.label,
+                                                text = app.title,
                                                 color = Color.White,
                                                 fontSize = 10.sp,
                                                 maxLines = 1,
@@ -724,8 +719,8 @@ fun S8HomeScreen(
 
                                 items(installedApps) { app ->
                                     val isGame = isGamePackage(
-                                        app.packageName,
-                                        app.label,
+                                        app.pkg,
+                                        app.title,
                                         customGamePackages
                                     )
                                     Surface(
@@ -737,9 +732,9 @@ fun S8HomeScreen(
                                             .clickable {
                                                 val updated = customGamePackages.toMutableSet()
                                                 if (isGame) {
-                                                    updated.remove(app.packageName)
+                                                    updated.remove(app.pkg)
                                                 } else {
-                                                    updated.add(app.packageName)
+                                                    updated.add(app.pkg)
                                                 }
                                                 prefs.setCustomGamePackages(updated)
                                                 customGamePackages = updated
@@ -753,7 +748,7 @@ fun S8HomeScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = app.label,
+                                                text = app.title,
                                                 color = Color.White,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
@@ -774,7 +769,6 @@ fun S8HomeScreen(
                     }
                 }
 
-                // Pastki menyu satri (Go to | Menu | Setting)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -813,7 +807,6 @@ fun S8HomeScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // PASTKI KLAVIATURA / TUGMALAR PANELI
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -832,7 +825,7 @@ fun S8HomeScreen(
                 KeypadActionButton(
                     icon = Icons.Rounded.Call,
                     tint = Color(0xFF22C55E),
-                    label = "Ilovalar",
+                    caption = "Ilovalar",
                     onClick = { screenMode = MiniScreenMode.APPS }
                 )
 
@@ -873,7 +866,7 @@ fun S8HomeScreen(
                 KeypadActionButton(
                     icon = Icons.Rounded.CallEnd,
                     tint = Color(0xFFEF4444),
-                    label = "Orqaga",
+                    caption = "Orqaga",
                     onClick = {
                         screenMode = MiniScreenMode.HOME
                     }
@@ -1002,7 +995,7 @@ private fun QuickSettingTile(
 private fun KeypadActionButton(
     icon: ImageVector,
     tint: Color,
-    label: String,
+    caption: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -1016,12 +1009,12 @@ private fun KeypadActionButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = caption,
             tint = tint,
             modifier = Modifier.size(16.dp)
         )
         Text(
-            text = label,
+            text = caption,
             color = Color(0xFFE2E8F0),
             fontSize = 11.sp
         )
@@ -1067,11 +1060,11 @@ private fun normalizeUrl(raw: String): String {
 
 private fun isGamePackage(
     packageName: String,
-    label: String,
+    title: String,
     customGames: Set<String>
 ): Boolean {
     if (customGames.contains(packageName)) return true
-    val combined = "${packageName.lowercase(Locale.getDefault())} ${label.lowercase(Locale.getDefault())}"
+    val combined = "${packageName.lowercase(Locale.getDefault())} ${title.lowercase(Locale.getDefault())}"
     val keywords = listOf(
         "game", "snake", "roblox", "pubg", "freefire", "minecraft",
         "asphalt", "clash", "fifa", "efootball", "car", "racing", "shooter"
@@ -1122,14 +1115,14 @@ private suspend fun loadInstalledApps(context: Context): List<MiniAppItem> {
             val resolveList = pm.queryIntentActivities(intent, 0)
             resolveList
                 .mapNotNull { info ->
-                    val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
-                    if (pkg == context.packageName) return@mapNotNull null
-                    val label = info.loadLabel(pm)?.toString() ?: pkg
+                    val pkgName = info.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkgName == context.packageName) return@mapNotNull null
+                    val title = info.loadLabel(pm)?.toString() ?: pkgName
                     val bitmap = drawableToBitmap(info.loadIcon(pm))?.asImageBitmap()
-                    MiniAppItem(label = label, packageName = pkg, icon = bitmap)
+                    MiniAppItem(title = title, pkg = pkgName, icon = bitmap)
                 }
-                .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase(Locale.getDefault()) }
+                .distinctBy { it.pkg }
+                .sortedBy { it.title.lowercase(Locale.getDefault()) }
         } catch (_: Exception) {
             emptyList()
         }
