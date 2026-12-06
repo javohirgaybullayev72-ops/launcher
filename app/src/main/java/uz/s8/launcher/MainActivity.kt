@@ -4,194 +4,108 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: S8Prefs
-    private var showSetupState = mutableStateOf(false)
-    private var controlCenterOpenState = mutableStateOf(false)
-    private var stateTick = mutableIntStateOf(0)
+    private var isDefaultLauncherState by mutableStateOf(false)
+    private var showSetupState by mutableStateOf(false)
+    private var controlCenterVisible by mutableStateOf(false)
 
     private val roleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        stateTick.intValue++
+        isDefaultLauncherState = checkIsDefaultLauncher()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = S8Prefs(this)
-        showSetupState.value = !prefs.setupCompleted
+        enableEdgeToEdge()
 
-        val owner: LifecycleOwner = this
+        prefs = S8Prefs(this)
+        isDefaultLauncherState = checkIsDefaultLauncher()
+        showSetupState = !prefs.setupCompleted
 
         setContent {
-            val tick by stateTick
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (showSetupState) {
+                            SetupWizard(
+                                prefs = prefs,
+                                onFinished = { showSetupState = false }
+                            )
+                        } else {
+                            S8HomeScreen(
+                                prefs = prefs,
+                                isDefaultLauncher = isDefaultLauncherState,
+                                onOpenControlCenter = { controlCenterVisible = true },
+                                onRequestDefaultLauncher = { requestDefaultHomeRole() },
+                                onReopenSetupWizard = { showSetupState = true }
+                            )
+                        }
 
-            var isDefaultLauncher by remember(tick) {
-                mutableStateOf(checkIsDefaultLauncher(this@MainActivity))
-            }
-            var showSetup by showSetupState
-            var controlCenterOpen by controlCenterOpenState
-
-            DisposableEffect(owner) {
-                val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        isDefaultLauncher = checkIsDefaultLauncher(this@MainActivity)
+                        if (controlCenterVisible && prefs.controlCenterEnabled) {
+                            S8ControlCenterOverlay(
+                                prefs = prefs,
+                                onDismiss = { controlCenterVisible = false }
+                            )
+                        }
                     }
                 }
-                owner.lifecycle.addObserver(observer)
-                onDispose { owner.lifecycle.removeObserver(observer) }
             }
-
-            S8RootScreen(
-                prefs = prefs,
-                isDefaultLauncher = isDefaultLauncher,
-                showSetup = showSetup,
-                controlCenterOpen = controlCenterOpen,
-                onRequestDefaultLauncher = { requestDefaultLauncher() },
-                onFinishSetup = { showSetupState.value = false },
-                onReopenSetup = { showSetupState.value = true },
-                onOpenControlCenter = {
-                    if (prefs.controlCenterEnabled) {
-                        controlCenterOpenState.value = true
-                    }
-                },
-                onDismissControlCenter = { controlCenterOpenState.value = false },
-                onOpenAccessibilitySettings = { openAccessibilitySettings() },
-                onPrefsChanged = { stateTick.intValue++ }
-            )
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (controlCenterOpenState.value) {
-            controlCenterOpenState.value = false
-            return
+    override fun onResume() {
+        super.onResume()
+        if (::prefs.isInitialized) {
+            isDefaultLauncherState = checkIsDefaultLauncher()
         }
-        if (showSetupState.value) {
-            return
-        }
-        @Suppress("DEPRECATION")
-        super.onBackPressed()
     }
 
-    private fun requestDefaultLauncher() {
+    private fun checkIsDefaultLauncher(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
+                roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+            } else {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                resolved?.activityInfo?.packageName == packageName
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun requestDefaultHomeRole() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val roleManager = getSystemService(RoleManager::class.java)
+                val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
                 if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                    roleLauncher.launch(intent)
+                    roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
                     return
                 }
             }
+            startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
         } catch (_: Exception) { }
-
-        try {
-            val selector = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            startActivity(selector)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-            } catch (_: Exception) { }
-        }
-    }
-
-    private fun openAccessibilitySettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        } catch (_: Exception) {
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            } catch (_: Exception) { }
-        }
-    }
-}
-
-@Composable
-private fun S8RootScreen(
-    prefs: S8Prefs,
-    isDefaultLauncher: Boolean,
-    showSetup: Boolean,
-    controlCenterOpen: Boolean,
-    onRequestDefaultLauncher: () -> Unit,
-    onFinishSetup: () -> Unit,
-    onReopenSetup: () -> Unit,
-    onOpenControlCenter: () -> Unit,
-    onDismissControlCenter: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onPrefsChanged: () -> Unit
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (showSetup) {
-            SetupWizard(
-                prefs = prefs,
-                isDefaultLauncher = isDefaultLauncher,
-                onRequestDefaultLauncher = onRequestDefaultLauncher,
-                onFinish = onFinishSetup
-            )
-        } else {
-            S8HomeScreen(
-                prefs = prefs,
-                isDefaultLauncher = isDefaultLauncher,
-                onOpenControlCenter = onOpenControlCenter,
-                onRequestDefaultLauncher = onRequestDefaultLauncher,
-                onReopenSetupWizard = onReopenSetup
-            )
-        }
-
-        S8ControlCenterOverlay(
-            visible = controlCenterOpen && prefs.controlCenterEnabled,
-            prefs = prefs,
-            onDismiss = onDismissControlCenter,
-            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-            onPrefsChanged = onPrefsChanged
-        )
-    }
-}
-
-private fun checkIsDefaultLauncher(context: Context): Boolean {
-    return try {
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-        }
-        val resolveInfo = context.packageManager.resolveActivity(
-            intent,
-            PackageManager.MATCH_DEFAULT_ONLY
-        )
-        val pkg = resolveInfo?.activityInfo?.packageName
-        pkg == context.packageName
-    } catch (_: Exception) {
-        false
     }
 }
