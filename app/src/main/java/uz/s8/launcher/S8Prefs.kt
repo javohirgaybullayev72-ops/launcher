@@ -26,6 +26,12 @@ class S8Prefs(context: Context) {
             sharedPrefs.edit().putBoolean("setup_completed", value).apply()
         }
 
+    var controlCenterEnabled: Boolean
+        get() = sharedPrefs.getBoolean("control_center_enabled", true)
+        set(value) {
+            sharedPrefs.edit().putBoolean("control_center_enabled", value).apply()
+        }
+
     var language: String
         get() = sharedPrefs.getString("language", "uz") ?: "uz"
         set(value) {
