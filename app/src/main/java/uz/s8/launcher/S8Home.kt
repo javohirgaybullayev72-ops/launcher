@@ -90,7 +90,7 @@ import java.util.Date
 import java.util.Locale
 
 private data class MiniAppItem(
-    val name: String,
+    val title: String,
     val pkg: String,
     val icon: ImageBitmap?
 )
@@ -151,7 +151,7 @@ fun S8HomeScreen(
         } else {
             val q = appSearch.trim().lowercase(Locale.getDefault())
             installedApps.filter { item ->
-                item.name.lowercase(Locale.getDefault()).contains(q) ||
+                item.title.lowercase(Locale.getDefault()).contains(q) ||
                     item.pkg.lowercase(Locale.getDefault()).contains(q)
             }
         }
@@ -209,12 +209,12 @@ fun S8HomeScreen(
     }
 
     fun launchTargetApp(appItem: MiniAppItem) {
-        val isGame = isGamePackage(appItem.pkg, appItem.name, customGamePackages)
+        val isGame = isGamePackage(appItem.pkg, appItem.title, customGamePackages)
         if (isGame) {
-            miniStatusMessage = "O'yin katta ekranda: ${appItem.name}"
+            miniStatusMessage = "O'yin katta ekranda: " + appItem.title
             openAppFullScreen(context, appItem.pkg)
         } else {
-            miniStatusMessage = "Kichik oynada: ${appItem.name}"
+            miniStatusMessage = "Kichik oynada: " + appItem.title
             val launchedMini = openAppInMiniWindow(context, appItem.pkg)
             if (!launchedMini) {
                 openAppFullScreen(context, appItem.pkg)
@@ -223,15 +223,18 @@ fun S8HomeScreen(
     }
 
     val customWallpaper = remember(prefs.customWallpaperUri) {
-        prefs.customWallpaperUri?.let { uriStr ->
-            loadBitmapFromUri(context, Uri.parse(uriStr))
+        val rawUri = prefs.customWallpaperUri
+        if (rawUri != null && rawUri.isNotBlank()) {
+            loadBitmapFromUri(context, Uri.parse(rawUri))
+        } else {
+            null
         }
     }
 
     val modeHeaderText = when (screenMode) {
         MiniScreenMode.HOME -> "UZMOBILE • S8"
         MiniScreenMode.MENU -> "MENYU"
-        MiniScreenMode.APPS -> "ILOVALAR (${filteredApps.size})"
+        MiniScreenMode.APPS -> "ILOVALAR (" + filteredApps.size.toString() + ")"
         MiniScreenMode.BROWSER -> "KICHIK BRAUZER"
         MiniScreenMode.SETTINGS -> "SOZLAMALAR"
     }
@@ -491,7 +494,11 @@ fun S8HomeScreen(
                                     },
                                     singleLine = true,
                                     placeholder = {
-                                        Text(text = "Qidiruv...", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                        Text(
+                                            text = "Qidiruv...",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF94A3B8)
+                                        )
                                     },
                                     leadingIcon = {
                                         Icon(
@@ -526,11 +533,14 @@ fun S8HomeScreen(
                                     items(filteredApps) { appItem ->
                                         val isGame = isGamePackage(
                                             appItem.pkg,
-                                            appItem.name,
+                                            appItem.title,
                                             customGamePackages
                                         )
                                         val modeTag = if (isGame) "KATTA" else "KICHIK"
                                         val tagColor = if (isGame) Color(0xFF4ADE80) else Color(0xFFEAB308)
+                                        val badgeChar = appItem.title.take(1).uppercase(Locale.getDefault())
+                                        val appIcon = appItem.icon
+
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
@@ -541,10 +551,10 @@ fun S8HomeScreen(
                                                 .clickable { launchTargetApp(appItem) }
                                                 .padding(4.dp)
                                         ) {
-                                            if (appItem.icon != null) {
+                                            if (appIcon != null) {
                                                 Image(
-                                                    bitmap = appItem.icon,
-                                                    contentDescription = appItem.name,
+                                                    bitmap = appIcon,
+                                                    contentDescription = appItem.title,
                                                     modifier = Modifier
                                                         .size(28.dp)
                                                         .clip(RoundedCornerShape(7.dp))
@@ -558,7 +568,7 @@ fun S8HomeScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = appItem.name.take(1).uppercase(),
+                                                        text = badgeChar,
                                                         color = Color.White,
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold
@@ -567,7 +577,7 @@ fun S8HomeScreen(
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = appItem.name,
+                                                text = appItem.title,
                                                 color = Color.White,
                                                 fontSize = 10.sp,
                                                 maxLines = 1,
@@ -732,7 +742,7 @@ fun S8HomeScreen(
                                 items(installedApps) { appItem ->
                                     val isGame = isGamePackage(
                                         appItem.pkg,
-                                        appItem.name,
+                                        appItem.title,
                                         customGamePackages
                                     )
                                     val modeText = if (isGame) "KATTA" else "KICHIK"
@@ -762,7 +772,7 @@ fun S8HomeScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = appItem.name,
+                                                text = appItem.title,
                                                 color = Color.White,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
@@ -899,7 +909,9 @@ fun S8HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    row.forEach { (num, sub) ->
+                    row.forEach { pair ->
+                        val num = pair.first
+                        val sub = pair.second
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -1066,19 +1078,19 @@ private fun normalizeUrl(raw: String): String {
     return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
         trimmed
     } else if (trimmed.contains(".") && !trimmed.contains(" ")) {
-        "https://$trimmed"
+        "https://" + trimmed
     } else {
-        "https://www.google.com/search?q=${Uri.encode(trimmed)}"
+        "https://www.google.com/search?q=" + Uri.encode(trimmed)
     }
 }
 
 private fun isGamePackage(
     packageName: String,
-    appName: String,
+    appTitle: String,
     customGames: Set<String>
 ): Boolean {
     if (customGames.contains(packageName)) return true
-    val combined = "${packageName.lowercase(Locale.getDefault())} ${appName.lowercase(Locale.getDefault())}"
+    val combined = (packageName + " " + appTitle).lowercase(Locale.getDefault())
     val keywords = listOf(
         "game", "snake", "roblox", "pubg", "freefire", "minecraft",
         "asphalt", "clash", "fifa", "efootball", "car", "racing", "shooter"
@@ -1088,10 +1100,9 @@ private fun isGamePackage(
 
 private fun openAppFullScreen(context: Context, packageName: String) {
     try {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
         if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(launchIntent)
         }
     } catch (_: Exception) { }
@@ -1099,13 +1110,11 @@ private fun openAppFullScreen(context: Context, packageName: String) {
 
 private fun openAppInMiniWindow(context: Context, packageName: String): Boolean {
     return try {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-            }
-        } ?: return false
-
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val options = ActivityOptions.makeBasic()
             context.startActivity(launchIntent, options.toBundle())
@@ -1123,20 +1132,22 @@ private suspend fun loadInstalledApps(context: Context): List<MiniAppItem> {
     return withContext(Dispatchers.IO) {
         try {
             val pm = context.packageManager
-            val intent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
+            val intent = Intent(Intent.ACTION_MAIN, null)
+            intent.addCategory(Intent.CATEGORY_LAUNCHER)
             val resolveList = pm.queryIntentActivities(intent, 0)
             resolveList
                 .mapNotNull { info ->
-                    val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
-                    if (packageName == context.packageName) return@mapNotNull null
-                    val label = info.loadLabel(pm)?.toString() ?: packageName
-                    val bitmap = drawableToBitmap(info.loadIcon(pm))?.asImageBitmap()
-                    MiniAppItem(name = label, pkg = packageName, icon = bitmap)
+                    val packageName = info.activityInfo?.packageName
+                    if (packageName == null || packageName == context.packageName) {
+                        null
+                    } else {
+                        val label = info.loadLabel(pm).toString()
+                        val bitmap = drawableToBitmap(info.loadIcon(pm))?.asImageBitmap()
+                        MiniAppItem(title = label, pkg = packageName, icon = bitmap)
+                    }
                 }
                 .distinctBy { it.pkg }
-                .sortedBy { it.name.lowercase(Locale.getDefault()) }
+                .sortedBy { it.title.lowercase(Locale.getDefault()) }
         } catch (_: Exception) {
             emptyList()
         }
@@ -1145,8 +1156,9 @@ private suspend fun loadInstalledApps(context: Context): List<MiniAppItem> {
 
 private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
     if (drawable == null) return null
-    if (drawable is BitmapDrawable && drawable.bitmap != null) {
-        return drawable.bitmap
+    if (drawable is BitmapDrawable) {
+        val bmp = drawable.bitmap
+        if (bmp != null) return bmp
     }
     val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
     val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
